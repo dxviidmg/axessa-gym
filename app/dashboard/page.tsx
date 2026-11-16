@@ -1,12 +1,13 @@
-import { UserButton } from "@clerk/nextjs";
+import GymList from "./gym-list";
 
 export default function DashboardPage() {
   return (
-    <main className="p-6">
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <UserButton />
-      </header>
-    </main>
+    <>
+      <h1 className="mb-[14px] font-display text-[clamp(2.4rem,9vw,3.65rem)] font-semibold leading-[1.05]">
+        Gimnasios
+      </h1>
+      <p className="mb-6 text-[#A3A3A3]">Elige un gimnasio para entrar.</p>
+      <GymList />
+    </>
   );
 }
