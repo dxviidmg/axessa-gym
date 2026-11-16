@@ -1,0 +1,47 @@
+"use client";
+
+import { useCallback } from "react";
+import { useAuth } from "@clerk/nextjs";
+
+const API = process.env.NEXT_PUBLIC_API_URL;
+
+export function useApi() {
+  const { getToken } = useAuth();
+
+  return useCallback(
+    async (path: string, init?: RequestInit) => {
+      const res = await fetch(`${API}${path}`, {
+        ...init,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${await getToken()}`,
+        },
+      });
+      return { res, body: await res.json().catch(() => null) };
+    },
+    [getToken],
+  );
+}
+
+export type Membership = {
+  member_id: number;
+  gym: { id: number; name: string };
+  kind: string;
+  status: string;
+  subscription: { status: string; plan: string } | null;
+  access: { allowed: boolean; reason: string; message: string };
+};
+
+export type Gym = {
+  id: number;
+  name: string;
+  enrollment_fee: string;
+  maintenance_fee: string;
+  plans: { id: number; name: string; monthly_price: string }[];
+  membership: Membership | null;
+};
+
+export const mxn = (value: string | number) =>
+  new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(
+    Number(value),
+  );
