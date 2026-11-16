@@ -9,7 +9,7 @@ export default function SSOCallback() {
   return (
     <HandleSSOCallback
       navigateToApp={({ decorateUrl }) => {
-        const url = decorateUrl("/dashboard");
+        const url = decorateUrl("/gimnasios");
         if (url.startsWith("http")) window.location.href = url;
         else router.push(url);
       }}

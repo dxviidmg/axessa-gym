@@ -4,7 +4,7 @@ import { Suspense, type FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSignIn, useUser } from "@clerk/nextjs";
 
-const SUCCESS_REDIRECT = "/dashboard";
+const SUCCESS_REDIRECT = "/gimnasios";
 
 const isSafeRedirect = (url: string | null): url is string =>
   typeof url === "string" && /^\/[^/\\]/.test(url);
@@ -68,45 +68,53 @@ function SignInForm() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <div className="w-full max-w-sm space-y-4">
-        <h1 className="text-2xl font-semibold">Iniciar sesión</h1>
+    <main className="mx-auto flex min-h-svh w-full max-w-[520px] flex-col justify-center px-6 py-10">
+      <p className="mb-6 font-display text-[1.4rem] font-semibold tracking-[0.19em]">BELLWORT</p>
+      <h1 className="title mb-2">Inicia sesión</h1>
+      <p className="muted mb-6">Entra a tu cuenta del gimnasio.</p>
 
-        <button
-          type="button"
-          onClick={signInWithGoogle}
-          disabled={loading}
-          className="w-full rounded border px-4 py-2 disabled:opacity-50"
-        >
-          Continuar con Google
+      <button
+        type="button"
+        onClick={signInWithGoogle}
+        disabled={loading}
+        className="secondary w-full"
+      >
+        Continuar con Google
+      </button>
+
+      <p className="caption my-5 text-center">O inicia sesión con correo</p>
+
+      <form onSubmit={handleSubmit} className="grid gap-[9px]">
+        <label htmlFor="email" className="label">
+          Correo electrónico
+        </label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+          placeholder="Tu correo electrónico"
+          className="input"
+        />
+        <label htmlFor="password" className="label">
+          Contraseña
+        </label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          required
+          autoComplete="current-password"
+          placeholder="Tu contraseña"
+          className="input"
+        />
+        <button type="submit" disabled={loading} className="primary mt-2 w-full">
+          {loading ? "Entrando…" : "Iniciar sesión"}
         </button>
+      </form>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <input
-            name="email"
-            type="email"
-            required
-            placeholder="Correo electrónico"
-            className="w-full rounded border px-3 py-2"
-          />
-          <input
-            name="password"
-            type="password"
-            required
-            placeholder="Contraseña"
-            className="w-full rounded border px-3 py-2"
-          />
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
-          >
-            {loading ? "Entrando…" : "Entrar"}
-          </button>
-        </form>
-
-        {error && <p className="text-sm text-red-600 break-words">{error}</p>}
-      </div>
+      {error && <p role="alert" className="error mt-4 break-words">{error}</p>}
     </main>
   );
 }

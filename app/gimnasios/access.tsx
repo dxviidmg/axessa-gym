@@ -9,7 +9,7 @@ import { type Membership, useApi } from "./use-api";
 type Qr = { memberId: number; token: string; expiresAt: number };
 
 const PRIMARY =
-  "min-h-12 w-full rounded-lg border border-white bg-white px-[14px] py-[11px] font-bold text-black focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-white";
+  "primary w-full";
 const QUIET =
   "min-h-12 px-0 py-[11px] font-bold underline focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-white";
 
@@ -93,7 +93,7 @@ export default function Access({ gymId }: { gymId?: number }) {
 
   if (error && !qr)
     return (
-      <p role="status" className="rounded-r-lg border-l-[3px] border-[#CECECE] bg-[#212121] px-4 py-[14px]">
+      <p role="status" className="notice">
         {error}
       </p>
     );
@@ -104,11 +104,11 @@ export default function Access({ gymId }: { gymId?: number }) {
         <button type="button" onClick={back} className={`${QUIET} mb-[15px] block`}>
           Volver a Mi acceso
         </button>
-        <h2 className="font-display text-[clamp(2.4rem,9vw,3.65rem)] font-semibold leading-[1.05]">
+        <h2 className="title">
           Tu código de acceso
         </h2>
         <p className="my-[14px]">Coloca la pantalla frente al lector.</p>
-        <div className="mx-auto mb-3 mt-5 aspect-square w-[min(100%,224px)] border border-[#3A3A3A] bg-white p-[18px]">
+        <div className="mx-auto mb-3 mt-5 aspect-square w-[min(100%,224px)] border border-neutral-700 bg-white p-[18px]">
           <QRCodeSVG
             value={qr.token}
             level="L"
@@ -127,7 +127,7 @@ export default function Access({ gymId }: { gymId?: number }) {
   if (expired)
     return (
       <div>
-        <h2 className="font-display text-[clamp(2.4rem,9vw,3.65rem)] font-semibold leading-[1.05]">
+        <h2 className="title">
           Tu código venció
         </h2>
         <p className="my-[14px]">Solicita otro código para presentarlo al lector.</p>
@@ -140,13 +140,13 @@ export default function Access({ gymId }: { gymId?: number }) {
       </div>
     );
 
-  if (!memberships) return <p className="text-[#A3A3A3]">Cargando…</p>;
+  if (!memberships) return <p className="text-neutral-400">Cargando…</p>;
 
   if (memberships.length === 0)
     return (
-      <div className="my-[26px] rounded-2xl bg-[#212121] p-[25px]">
+      <div className="my-[26px] card">
         <h2 className="mb-2 font-display text-[1.75rem] font-medium">Aún no tienes membresía</h2>
-        <p className="text-[#CECECE]">Acude a recepción para dar de alta tu membresía.</p>
+        <p className="text-neutral-300">Acude a recepción para dar de alta tu membresía.</p>
       </div>
     );
 
@@ -154,12 +154,12 @@ export default function Access({ gymId }: { gymId?: number }) {
     <div>
       {memberships.map((m) => (
         <section key={m.member_id}>
-          <div className="mb-[14px] mt-[26px] rounded-2xl bg-[#212121] p-[25px]">
-            <p className="mb-1 text-sm text-[#A3A3A3]">{m.gym.name}</p>
+          <div className="mb-[14px] mt-[26px] card">
+            <p className="mb-1 text-sm text-neutral-400">{m.gym.name}</p>
             <h2 className="mb-2 font-display text-[1.75rem] font-medium">
               {m.access.allowed ? "Puedes entrar" : titleFor(m)}
             </h2>
-            <p className="mb-[18px] leading-[1.55] text-[#CECECE]">{m.access.message}</p>
+            <p className="mb-[18px] leading-[1.55] text-neutral-300">{m.access.message}</p>
             {m.access.allowed && (
               <button
                 type="button"
@@ -171,7 +171,7 @@ export default function Access({ gymId }: { gymId?: number }) {
               </button>
             )}
           </div>
-          <p className="mb-3 text-[0.82rem] text-[#A3A3A3]">
+          <p className="mb-3 text-[0.82rem] text-neutral-400">
             {m.access.allowed
               ? m.subscription
                 ? `Membresía activa · ${m.subscription.plan}`

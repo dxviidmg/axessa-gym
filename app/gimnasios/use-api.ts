@@ -37,7 +37,7 @@ export type Gym = {
   name: string;
   enrollment_fee: string;
   maintenance_fee: string;
-  plans: { id: number; name: string; monthly_price: string }[];
+  plans: { id: number; name: string; monthly_price: string; benefits: string[] }[];
   membership: Membership | null;
 };
 

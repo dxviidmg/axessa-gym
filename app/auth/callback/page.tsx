@@ -9,7 +9,7 @@ export default function PostSignInRedirect() {
   const router = useRouter();
 
   useEffect(() => {
-    if (isLoaded) router.replace("/dashboard");
+    if (isLoaded) router.replace("/gimnasios");
   }, [isLoaded, router]);
 
   return null;
