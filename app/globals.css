@@ -1,28 +1,69 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/*
+ * Sistema visual de Bellwort (referencia: front.zip / GymPartner). Ver CLAUDE.md.
+ * Oswald para marca y titulos, Inter para texto, campos, botones y cifras.
+ * Fondo negro, texto blanco, escala neutral de Tailwind. Solo tema oscuro.
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-display: var(--font-oswald), "Arial Narrow", sans-serif;
-  --font-body: var(--font-inter), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-black font-sans text-white;
+  }
+  button,
+  summary {
+    @apply cursor-pointer;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-white;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-neutral-700 bg-neutral-950 p-5 sm:p-7;
+  }
+  .card {
+    @apply rounded-2xl bg-[#212121] p-6;
+  }
+  .primary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-bold text-black hover:bg-neutral-200 disabled:opacity-50;
+  }
+  .secondary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-neutral-500 px-4 py-2 text-sm font-semibold hover:bg-neutral-800 disabled:opacity-50;
+  }
+  .quiet {
+    @apply inline-flex min-h-11 items-center px-1 text-sm font-bold underline;
+  }
+  .input {
+    @apply min-h-11 w-full rounded-lg border border-neutral-500 bg-neutral-900 px-3 py-2 text-base text-white placeholder:text-neutral-400;
+  }
+  .label {
+    @apply text-sm font-bold;
+  }
+  .muted {
+    @apply text-neutral-400;
+  }
+  .caption {
+    @apply text-sm leading-relaxed text-neutral-300;
+  }
+  .error {
+    @apply text-sm text-[#FF8A80];
+  }
+  .notice {
+    @apply rounded-r-lg border-l-[3px] border-neutral-300 bg-neutral-900 px-4 py-3.5;
+  }
+  .eyebrow {
+    @apply text-xs font-bold uppercase tracking-widest text-neutral-400;
+  }
+  .title {
+    @apply font-display text-4xl font-semibold leading-[1.05] sm:text-5xl;
+  }
 }
