@@ -4,7 +4,7 @@ import { Suspense, type FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSignIn, useUser } from "@clerk/nextjs";
 
-const SUCCESS_REDIRECT = "/gimnasios";
+const SUCCESS_REDIRECT = "/auth/callback";
 
 const isSafeRedirect = (url: string | null): url is string =>
   typeof url === "string" && /^\/[^/\\]/.test(url);
