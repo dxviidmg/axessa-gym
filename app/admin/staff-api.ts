@@ -1,0 +1,101 @@
+"use client";
+
+import { useAuth } from "@clerk/nextjs";
+import { useCallback, useEffect, useState } from "react";
+
+const API = process.env.NEXT_PUBLIC_API_URL;
+
+// Llamadas a la API con el token de Clerk. Sin sesion, regresa al login.
+export function useStaffApi() {
+  const { getToken } = useAuth();
+
+  return useCallback(
+    async <T = unknown>(path: string, init: RequestInit = {}) => {
+      const headers = new Headers(init.headers);
+      headers.set("Authorization", `Bearer ${await getToken()}`);
+      // JSON salvo multipart: el navegador pone el boundary.
+      if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type"))
+        headers.set("Content-Type", "application/json");
+      const res = await fetch(`${API}/api/${path}`, { ...init, headers });
+      if (res.status === 401) {
+        window.location.assign("/sign-in");
+        return new Promise<never>(() => {});
+      }
+      const body = (await res.json().catch(() => null)) as T | null;
+      return { res, body };
+    },
+    [getToken],
+  );
+}
+
+// Los documentos no tienen URL publica: se piden con el token y se muestran como blob.
+export function useProtectedImage(path: string) {
+  const { getToken } = useAuth();
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let revoked: string | null = null;
+    let current = true;
+    (async () => {
+      try {
+        const res = await fetch(`${API}/api/${path}`, {
+          headers: { Authorization: `Bearer ${await getToken()}` },
+        });
+        if (!res.ok) throw new Error();
+        const href = URL.createObjectURL(await res.blob());
+        if (current) {
+          revoked = href;
+          setUrl(href);
+        } else URL.revokeObjectURL(href);
+      } catch {
+        if (current) setFailed(true);
+      }
+    })();
+    return () => {
+      current = false;
+      if (revoked) URL.revokeObjectURL(revoked);
+    };
+  }, [path, getToken]);
+
+  return { url, failed };
+}
+
+export type Verification = "pending" | "verified" | "rejected";
+
+export type StaffMember = {
+  member_id: number;
+  gym: { id: number; name: string };
+  name: string;
+  email: string;
+  phone: string;
+  verification_status: Verification;
+  verified_at: string | null;
+  rejected_at: string | null;
+  rejection_reason: string;
+  created_at?: string;
+  documents: { id: number; kind: DocKind; created_at: string }[];
+  missing_documents: ("photo" | "identification")[];
+};
+
+export type DocKind = "photo" | "ine_front" | "ine_back" | "passport";
+
+export const DOC_LABEL: Record<DocKind, string> = {
+  photo: "Fotografía",
+  ine_front: "INE (frente)",
+  ine_back: "INE (reverso)",
+  passport: "Pasaporte",
+};
+
+// Catalogo de motivos de rechazo (RN-16). Debe coincidir con Member.RejectionReason.
+export const REJECTION_REASONS: Record<string, string> = {
+  no_coincide: "La persona no coincide con la identificación",
+  suplantacion: "Sospecha de suplantación",
+  documento_alterado: "Documento alterado o falso",
+  otro: "Otro motivo",
+};
+
+export const dateMx = (iso: string) =>
+  new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" }).format(
+    new Date(iso),
+  );
