@@ -1,0 +1,90 @@
+# Registro de decisiones
+
+**Versión:** 1.0 · 16 de noviembre de 2026
+
+Cada decisión resuelve una contradicción entre los documentos anteriores. El detalle de cada regla está en `00-Documento-maestro-reglas-de-negocio.md`. Cuando una decisión cambie, se agrega una nueva entrada que reemplaza a la anterior; las entradas existentes no se editan.
+
+## Decisiones
+
+| ID | Tema | Decisión | Reemplaza a |
+|---|---|---|---|
+| D-01 | Proyecto | Proyecto nuevo. Next.js para los dos frontends; Django REST para el backend. | Especificación backend §2 (extensión de Access-Web). MVP portal §12 (mención de Next.js o Vite). |
+| D-02 | Identidad | Clerk para todos los usuarios, socios y staff. Roles y permisos en la base de datos propia. Se elimina simplejwt. | PLAN §2–3 (simplejwt para staff). Especificación backend §5–7 (autenticación propia con cookies y Argon2). Requerimientos UI (Google en fase 2). |
+| D-03 | Vincular cuentas | En el alta asistida el correo se verifica con un código. El usuario se crea en Clerk con el correo ya verificado y Clerk vincula Google por ese correo. | PLAN §3 (usuario sin `clerk_user_id`). Especificación RF-19 (no fusionar por correo). |
+| D-04 | Jerarquía | Organización → Sucursal → Punto de acceso. Por ahora una sola sucursal. Sin "zonas". | DATABASE (Tenant/Gym sin puntos de acceso). MVP §5 (Zone). Especificación §12 (Site). |
+| D-05 | Accesos por plan | El owner configura qué puntos de acceso habilita cada plan y el pase de día, incluido el acceso a varias sucursales. | — (nuevo) |
+| D-06 | Canales de alta | Autoregistro y alta asistida con un mismo flujo y un mismo checkout. | PLAN §5 (el staff crea y queda `pending_card`). Requerimientos UI §10 / UI-24 (no autoactivar). |
+| D-07 | Orden del alta | Se cobra antes de verificar la identidad. El contrato nace con el pago. | — |
+| D-08 | Identidad y acceso | Sin identidad verificada no se entra, tampoco con pase de día. La verificación vive en la cuenta. | DATABASE `Member` (sin estado de identidad). PLAN §5 Acceso. Especificación RF-37. |
+| D-09 | Reembolsos | No hay reembolsos. | Propuesta anterior de reembolso por identidad rechazada. |
+| D-10 | No verificado | Se le sigue cobrando hasta que cancele. | Propuesta anterior de suspender al llegar el corte. |
+| D-11 | Identidad rechazada | `suspended` con motivo `identidad_rechazada`: sin cobros nuevos y sin cancelar. Se reactiva si la persona real se verifica. | — |
+| D-12 | Prorrateo | Inicia el día del pago; en preventa, en la fecha de apertura. | — |
+| D-13 | Estados de suscripción | `pending_payment`, `active`, `past_due`, `suspended` (con motivo), `canceling`, `canceled`. Sin `frozen`. | PLAN (3 estados). MVP §4 (7 estados). |
+| D-14 | Plazo forzoso y penalización | Configurables por el owner una sola vez. Los cambios los hace el superadmin y crean una versión de contrato que solo aplica a altas nuevas. La penalización puede ser un porcentaje del periodo restante o un monto fijo. | — (nuevo) |
+| D-15 | Cancelación | Se inicia en la web o en mostrador y se finaliza siempre en mostrador. La fecha de solicitud cuenta para el aviso. | — |
+| D-16 | Cobros | Cobro recurrente automático con Stripe en el MVP. Sin efectivo en la fase 1. Motor propio o Stripe Billing: pendiente. | MVP §7 (cobro recurrente fuera del MVP, pagos manuales). Especificación §1 (sin cobros). |
+| D-17 | Stripe | Stripe Connect, una cuenta por organización. La conecta el owner o el superadmin. Sin keys guardadas. Un solo webhook. | PLAN §7 (keys por tenant con Fernet y webhook por tenant). MVP M12 (claves solo para el superadmin). |
+| D-18 | Folios | Folio interno consecutivo por sucursal al confirmar el pago, más las referencias de Stripe, comisión, neto y depósito. | MVP §9 (ticket con folio, sin definir el origen). |
+| D-19 | CFDI | Deuda técnica. | — |
+| D-20 | QR | Sin estado, firmado por el servidor. El socio necesita internet para obtenerlo. | Especificación §10 (`AccessAttempt` / `IssuedCredential` con estado). |
+| D-21 | Dispositivo | Un dispositivo activo por socio. El cambio se confirma con un código al correo y se permite uno cada 24 h. | — (nuevo) |
+| D-22 | Decisión de acceso | El gateway siempre decide localmente y después envía el evento al servidor. | PLAN §6 (validación online contra el backend en cada lectura). |
+| D-23 | Copia local del gateway | Edad máxima configurable de 24 a 72 h. | Especificación RF-54 (15 minutos). PLAN §6 (máximo sin valor definido). |
+| D-24 | Conexión del gateway | Solo de salida, con una conexión permanente (WebSocket o MQTT) para cambios, tarjetas y apertura remota. | MVP §13 vs PLAN §6 (cómo llega la apertura remota). |
+| D-25 | Check-in | Es un uso autorizado de un punto de acceso. Varios al día; sin salidas; anti-rebote; tope de 99 por día con contador. | PLAN (`CheckIn` como "entró"). Especificación RF-50 (autorizado / paso). |
+| D-26 | Pase de día | Lo compra cualquiera, en línea o por liga. Solo de un día; se eliminan semana y quincena. Requiere identidad. Sin QR. | PLAN §5 Pases (visita, semana y quincena con QR). MVP `GuestPass` (invitados de socios). |
+| D-27 | Pase con o sin tarjeta | Con MIFARE: una entrada principal y accesos interiores ilimitados, guarda la tarjeta bancaria, cargo por pérdida que fija el owner. Sin tarjeta: el staff abre la entrada principal una vez. | — (nuevo) |
+| D-28 | Reingreso del pase | Un segundo ingreso por la entrada principal se rechaza; debe pagar otro pase. | — |
+| D-29 | Apertura remota | Para socios y para el pase sin tarjeta. Con permiso y motivo, y registra un check-in. | — |
+| D-30 | Entrada manual | Si el gateway no confirma la apertura, el staff abre manualmente y la registra en el portal. | — |
+| D-31 | Roles | Superadmin, owner, manager, recepción, socio, visitante. | MVP §2 (sin manager). Especificación RF-06. |
+
+## Cambios necesarios en los documentos existentes
+
+### PLAN.md
+- §2 Stack: Clerk para todos los usuarios, Stripe Connect, frontends en Next.js.
+- §3 Usuarios: eliminar simplejwt y aplicar D-03.
+- §5 Reglas: alta en dos canales (D-06), identidad (D-08), sin reembolsos (D-09), plazo forzoso y penalización (D-14), cancelación (D-15).
+- §5 Pases: solo pase de día con tarjeta o sin tarjeta (D-26 a D-28).
+- §5 Acceso: usar la tabla RN-40 del documento maestro.
+- §6 Hardware: decisión local (D-22), conexión permanente (D-24), edad máxima (D-23), lector MIFARE.
+- §7 Stripe: Connect (D-17), folios (D-18).
+
+### DATABASE.md
+Se agregan o cambian:
+
+| Modelo | Cambio |
+|---|---|
+| `Organization` | Agregar `stripe_account_id`. |
+| `AccessPoint` (nuevo) | `gym`, nombre, `is_main`, lector, dispositivo. |
+| `PlanAccessPoint` / `PassTypeAccessPoint` (nuevos) | Relación muchos a muchos. |
+| `IdentityVerification` (nuevo, por usuario y organización) | `status`, documentos, retrato, `verified_by`, `verified_at`, `rejection_reason`. |
+| `ContractVersion` (nuevo) | Texto, `forced_term_months`, `penalty_type`, `penalty_value`, `notice_days`, `created_by` (superadmin). |
+| `Consent` (nuevo) | Usuario, tipo (privacidad o contrato), versión, fecha, IP, canal. |
+| `Subscription` | Nuevos estados (D-13), `suspension_reason`, `contract_version`, `onboarding_channel`, `onboarded_by`, `cancel_requested_at`. |
+| `Charge` | Nuevos conceptos (RN-60). |
+| `Payment` | `folio`, `payment_intent`, `charge`, `receipt_url`, `fee`, `net`, `payout`, `card_funding`. |
+| `MemberDevice` (nuevo) | Dispositivo activo, `activated_at`, `revoked_at`. |
+| `AccessCard` (nuevo) | `uid`, `gym`, estado (RN-39). |
+| `CardAssignment` (nuevo) | Tarjeta, pase, asignada, devuelta. |
+| `AccessPass` | Modalidad `with_card` / `without_card`. Se eliminan semana y quincena. |
+| `CheckIn` | `access_point`, `credential_type`, `opened_by` y `reason` (para remoto y manual). |
+| `DailyCheckInCounter` (nuevo) | Persona, fecha, conteo. |
+
+### Especificación backend Axessa-Bellwort
+Marcarla como **reemplazada** por el documento maestro. Se conservan como referencia:
+- requisitos de seguridad del QR firmado (RF-40 a RF-46, RF-55 y RF-56);
+- manejo de fallas de apertura (RF-49 y RF-50);
+- historias de passkeys (HU-08), ahora implementadas con Clerk.
+
+### Requerimientos UI
+- §10 Alta: reemplazar por D-06.
+- Google ya no es fase 2.
+
+### MVP Portal de Administración
+- §4: eliminar el estado "congelada".
+- §5: eliminar `Zone` y cambiar `GuestPass` por pase de día.
+- §7: el cobro recurrente sí entra al MVP.
+- §2: agregar el rol de manager.
+- §10: decisiones pendientes resueltas por este registro.
