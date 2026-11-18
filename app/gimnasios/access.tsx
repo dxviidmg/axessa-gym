@@ -108,7 +108,7 @@ export default function Access({ gymId }: { gymId?: number }) {
           Tu código de acceso
         </h2>
         <p className="my-[14px]">Coloca la pantalla frente al lector.</p>
-        <div className="mx-auto mb-3 mt-5 aspect-square w-[min(100%,224px)] border border-neutral-700 bg-white p-[18px]">
+        <div className="mx-auto mb-3 mt-5 aspect-square w-[min(100%,224px)] qr">
           <QRCodeSVG
             value={qr.token}
             level="L"
@@ -160,6 +160,14 @@ export default function Access({ gymId }: { gymId?: number }) {
               {m.access.allowed ? "Puedes entrar" : titleFor(m)}
             </h2>
             <p className="mb-[18px] leading-[1.55] text-neutral-300">{m.access.message}</p>
+            {m.access.reason === "pending_validation" && (
+              <ul className="mb-[18px] list-disc space-y-1 pl-5 text-sm text-neutral-300">
+                <li>Lleva una identificación original: INE o pasaporte.</li>
+                <li>El personal validará tus datos.</li>
+                <li>Te tomarán una fotografía.</li>
+                <li>Cuando te validen, aquí aparecerá tu código QR.</li>
+              </ul>
+            )}
             {m.access.allowed && (
               <button
                 type="button"
@@ -176,7 +184,9 @@ export default function Access({ gymId }: { gymId?: number }) {
               ? m.subscription
                 ? `Membresía activa · ${m.subscription.plan}`
                 : "Pase vigente"
-              : "Acceso no disponible"}
+              : m.access.reason === "pending_validation"
+                ? "Pago recibido · Pendiente de validar"
+                : "Acceso no disponible"}
           </p>
         </section>
       ))}
@@ -191,6 +201,8 @@ function titleFor(m: Membership) {
       return "Tu membresía venció";
     case "outside_hours":
       return "Gimnasio cerrado";
+    case "pending_validation":
+      return "Valida tu identidad en la sucursal";
     case "pending_card":
       return "Falta tu tarjeta";
     default:

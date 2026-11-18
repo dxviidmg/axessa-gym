@@ -47,6 +47,10 @@ export default function GymView() {
         });
         if (res.ok) {
           setGym(body);
+          if (body.membership?.verification_status === "pending")
+            setNotice(
+              "Tu pago se recibió. Para activar tu acceso, acude a la sucursal con una identificación original (INE / pasaporte).",
+            );
         } else {
           setNotice(body?.detail ?? "No pudimos completar el pago. No se creó tu membresía.");
           await load();

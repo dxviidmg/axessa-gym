@@ -28,6 +28,7 @@ export type Membership = {
   gym: { id: number; name: string };
   kind: string;
   status: string;
+  verification_status: "pending" | "verified";
   subscription: { status: string; plan: string } | null;
   access: { allowed: boolean; reason: string; message: string };
 };

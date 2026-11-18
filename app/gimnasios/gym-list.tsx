@@ -40,7 +40,7 @@ export default function GymList() {
               <h2 className="font-display text-[1.75rem] font-medium">{gym.name}</h2>
               {gym.membership && (
                 <span className="rounded-full border border-neutral-700 px-3 py-1 text-xs text-neutral-300">
-                  Socio
+                  {gym.membership.verification_status === "pending" ? "Por validar" : "Socio"}
                 </span>
               )}
             </div>
