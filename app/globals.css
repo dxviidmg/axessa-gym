@@ -3,16 +3,36 @@
 /*
  * Sistema visual de Bellwort (referencia: front.zip / GymPartner). Ver CLAUDE.md.
  * Oswald para marca y titulos, Inter para texto, campos, botones y cifras.
- * Fondo negro, texto blanco, escala neutral de Tailwind. Solo tema oscuro.
+ * Escala neutral de Tailwind. Tema oscuro por defecto; el claro invierte la escala
+ * (data-theme="light" en <html>), asi que los componentes no cambian entre temas.
  */
 @theme inline {
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-display: var(--font-oswald), "Arial Narrow", sans-serif;
 }
 
+/* Tema claro: invierte negro/blanco y la escala neutral. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-black: oklch(1 0 0);
+  --color-white: oklch(0 0 0);
+  --color-neutral-50: oklch(0.145 0 0);
+  --color-neutral-100: oklch(0.205 0 0);
+  --color-neutral-200: oklch(0.269 0 0);
+  --color-neutral-300: oklch(0.371 0 0);
+  --color-neutral-400: oklch(0.439 0 0);
+  --color-neutral-600: oklch(0.708 0 0);
+  --color-neutral-700: oklch(0.87 0 0);
+  --color-neutral-800: oklch(0.922 0 0);
+  --color-neutral-900: oklch(0.97 0 0);
+  --color-neutral-950: oklch(0.985 0 0);
+  --error: oklch(0.45 0.18 27);
+}
+
 @layer base {
   :root {
     color-scheme: dark;
+    --error: oklch(0.78 0.12 25);
   }
   body {
     @apply bg-black font-sans text-white;
@@ -31,7 +51,7 @@
     @apply rounded-2xl border border-neutral-700 bg-neutral-950 p-5 sm:p-7;
   }
   .card {
-    @apply rounded-2xl bg-[#212121] p-6;
+    @apply rounded-2xl bg-neutral-800 p-6;
   }
   .primary {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-bold text-black hover:bg-neutral-200 disabled:opacity-50;
@@ -55,7 +75,7 @@
     @apply text-sm leading-relaxed text-neutral-300;
   }
   .error {
-    @apply text-sm text-[#FF8A80];
+    @apply text-sm text-(--error);
   }
   .notice {
     @apply rounded-r-lg border-l-[3px] border-neutral-300 bg-neutral-900 px-4 py-3.5;
@@ -65,5 +85,20 @@
   }
   .title {
     @apply font-display text-4xl font-semibold leading-[1.05] sm:text-5xl;
+  }
+  /* QR: siempre negro sobre blanco, en cualquier tema. */
+  .qr {
+    background: #fff;
+    border: 1px solid var(--color-neutral-700);
+    padding: 18px;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-neutral-500 px-2.5 py-0.5 text-xs font-semibold;
+  }
+  .row {
+    @apply flex min-h-14 items-center justify-between gap-3 rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 hover:bg-neutral-900;
+  }
+  .nav-link {
+    @apply flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold text-neutral-300 hover:bg-neutral-900 hover:text-white aria-[current=page]:bg-neutral-800 aria-[current=page]:text-white;
   }
 }
