@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
+import { API_BASE } from "@/lib/api-base";
 
 type Me = {
   id: number;
@@ -23,7 +24,7 @@ export default function Me() {
     (async () => {
       try {
         const token = await getToken();
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/me/`, {
+        const res = await fetch(`${API_BASE}/api/me/`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);

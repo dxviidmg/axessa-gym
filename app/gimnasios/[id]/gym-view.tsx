@@ -17,6 +17,7 @@ export default function GymView() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id");
   const cardResult = searchParams.get("card");
+  const [validationNotice, setValidationNotice] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [gym, setGym] = useState<Gym | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,10 +48,12 @@ export default function GymView() {
         });
         if (res.ok) {
           setGym(body);
-          if (body.membership?.verification_status === "pending")
+          if (body.membership?.verification_status === "pending") {
+            setValidationNotice(true);
             setNotice(
-              "Tu pago se recibió. Para activar tu acceso, acude a la sucursal con una identificación original (INE / pasaporte).",
+              "Tu pago se recibió. Falta completar tu validación en mostrador. Lleva tu INE, pasaporte u otra identificación oficial; el personal revisará tus datos y tomará tu fotografía antes de habilitar el acceso.",
             );
+          }
         } else {
           setNotice(body?.detail ?? "No pudimos completar el pago. No se creó tu membresía.");
           await load();
@@ -86,7 +89,7 @@ export default function GymView() {
           {notice && (
             <p
               role="status"
-              className="notice mb-6"
+              className={validationNotice ? "validation-required rounded-2xl p-5 mb-6" : "notice mb-6"}
             >
               {notice}
             </p>

@@ -3,7 +3,7 @@
 import { useAuth } from "@clerk/nextjs";
 import { useCallback, useEffect, useState } from "react";
 
-const API = process.env.NEXT_PUBLIC_API_URL;
+import { API_BASE as API } from "@/lib/api-base";
 
 // Llamadas a la API con el token de Clerk. Sin sesion, regresa al login.
 export function useStaffApi() {

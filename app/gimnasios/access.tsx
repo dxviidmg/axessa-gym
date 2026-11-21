@@ -154,18 +154,18 @@ export default function Access({ gymId }: { gymId?: number }) {
     <div>
       {memberships.map((m) => (
         <section key={m.member_id}>
-          <div className="mb-[14px] mt-[26px] card">
+          <div className={`mb-[14px] mt-[26px] card ${m.access.reason === "pending_validation" ? "validation-required" : ""}`} role={m.access.reason === "pending_validation" ? "status" : undefined}>
             <p className="mb-1 text-sm text-neutral-400">{m.gym.name}</p>
             <h2 className="mb-2 font-display text-[1.75rem] font-medium">
               {m.access.allowed ? "Puedes entrar" : titleFor(m)}
             </h2>
-            <p className="mb-[18px] leading-[1.55] text-neutral-300">{m.access.message}</p>
+            <p className="mb-[18px] leading-[1.55] text-neutral-300">{m.access.reason === "pending_validation" ? "Para activar tu acceso, completa el proceso de validación en el mostrador de tu sucursal." : m.access.message}</p>
             {m.access.reason === "pending_validation" && (
               <ul className="mb-[18px] list-disc space-y-1 pl-5 text-sm text-neutral-300">
-                <li>Lleva una identificación original: INE o pasaporte.</li>
+                <li>Lleva tu INE, pasaporte u otra identificación oficial.</li>
                 <li>El personal validará tus datos.</li>
                 <li>Te tomarán una fotografía.</li>
-                <li>Cuando te validen, aquí aparecerá tu código QR.</li>
+                <li>Tu código de acceso permanecerá bloqueado hasta completar la validación.</li>
               </ul>
             )}
             {m.access.allowed && (
@@ -185,7 +185,7 @@ export default function Access({ gymId }: { gymId?: number }) {
                 ? `Membresía activa · ${m.subscription.plan}`
                 : "Pase vigente"
               : m.access.reason === "pending_validation"
-                ? "Pago recibido · Pendiente de validar"
+                ? "Acceso bloqueado · Validación presencial pendiente"
                 : "Acceso no disponible"}
           </p>
         </section>
@@ -202,7 +202,7 @@ function titleFor(m: Membership) {
     case "outside_hours":
       return "Gimnasio cerrado";
     case "pending_validation":
-      return "Valida tu identidad en la sucursal";
+      return "Completa tu validación en mostrador";
     case "pending_card":
       return "Falta tu tarjeta";
     default:

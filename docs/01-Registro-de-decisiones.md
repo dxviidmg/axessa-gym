@@ -1,6 +1,6 @@
 # Registro de decisiones
 
-**Versión:** 1.0 · 16 de noviembre de 2026
+**Versión:** 1.1 · 17 de noviembre de 2026 (se agregan D-32 a D-50)
 
 Cada decisión resuelve una contradicción entre los documentos anteriores. El detalle de cada regla está en `00-Documento-maestro-reglas-de-negocio.md`. Cuando una decisión cambie, se agrega una nueva entrada que reemplaza a la anterior; las entradas existentes no se editan.
 
@@ -40,23 +40,55 @@ Cada decisión resuelve una contradicción entre los documentos anteriores. El d
 | D-30 | Entrada manual | Si el gateway no confirma la apertura, el staff abre manualmente y la registra en el portal. | — |
 | D-31 | Roles | Superadmin, owner, manager, recepción, socio, visitante. | MVP §2 (sin manager). Especificación RF-06. |
 
+## Decisiones de la versión 1.1 (17 de noviembre de 2026)
+
+Origen: el Anexo técnico de Bellwort y las decisiones de producto del día. ⚠️ = pendiente de confirmar con el cliente; se programa como configurable.
+
+| ID | Tema | Decisión | Reemplaza a |
+|---|---|---|---|
+| D-32 | Primer cliente | Bellwort: el gimnasio es un servicio extra del hotel. El anexo técnico es parte del contrato que se acepta y se versiona. | — |
+| D-33 | Reembolsos | Por defecto no hay reembolsos. Los casos de reembolso son configurables (conceptos, porcentaje, plazo, quién autoriza). ⚠️ Casos de Bellwort. | D-09 |
+| D-34 | Ventana de cobro | Cobro mensual dentro de una ventana configurable (Bellwort: día 1 al 5). Prorrateo hasta el siguiente día 1. | `billing_day` único de PLAN §5. D-12 (complemento). |
+| D-35 | Suspensión | N fallas de cobro configurables (Bellwort: 3) → `suspended`, sin generar más cargos. ⚠️ Definición de "falla" y si se anulan los cargos. | D-13 (parcial). Regla "no generar cargos si hay vencidos". |
+| D-36 | Estados nuevos | Se agregan `overdue` (morosa) y `rescinded`. La reconexión es una transición, no un estado. Se definen los estados de los cargos. | D-13 (amplía) |
+| D-37 | Reconexión | Desde `suspended`, dentro de una ventana configurable (año calendario / 12 meses desde la inscripción / 12 meses desde la suspensión), se regresa pagando el concepto de reconexión sin inscripción. ⚠️ Costo y referencia. | Regla de reactivación de PLAN §5 |
+| D-38 | Rescisión | Catálogo de faltas graves del anexo. La aplica manager u owner, sin reembolso. Estado `rescinded`. | — |
+| D-39 | Conceptos de cobro | Todo cargo sale de un concepto configurable por el owner: tipo, nombre, monto, recurrencia, primer cobro, vigencia y planes. El mantenimiento es opcional. | Cuotas fijas del gym (`enrollment_fee`, `maintenance_fee`) |
+| D-40 | Renovación | Configurable: autorenovable o plazo fijo. ⚠️ Modalidad de Bellwort. | — |
+| D-41 | Revocación | 10 días hábiles sin uso (sin check-ins) → cancelación sin penalización. El reembolso depende de D-33. | — |
+| D-42 | Aviso y cancelación | Aviso de 10 días para Bellwort. Se mantiene "finalizar en mostrador" como configurable. ⚠️ Conflicto con el anexo, que pide que todo sea por la app. | D-15 (queda condicionada) |
+| D-43 | Cupo máximo | Cupo por plan. Ocupan lugar los estados active, past_due, overdue y canceling, y pending_payment mientras su checkout está vigente. Sin lista de espera. | — |
+| D-44 | Plan por visitas | 10 visitas en 10 días. Solo el acceso principal consume visitas. Usa QR. El día extra suma 1 día de vigencia y se puede repetir. ⚠️ Inscripción y si el día extra suma visita. | D-26 (los pases cortos vuelven como plan) |
+| D-45 | Pases de invitado | 2 al mes por socio, no acumulables. El invitado se registra y verifica su identidad. Su QR se muestra en la app del socio. Se consume con la primera entrada del día. | Eliminación de `GuestPass` en D-26 |
+| D-46 | Huéspedes del hotel | Se registran, verifican su identidad y pagan el plan por visitas. ⚠️ Confirmar con el cliente. | — |
+| D-47 | Pase de día MIFARE | Queda como producto opcional; no está en el anexo de Bellwort. | D-26, D-27 (siguen válidas como producto opcional) |
+| D-48 | Áreas de acceso | Plan → Áreas de acceso (horario propio) → Puntos de acceso. Cierres programados con 48 h de aviso. Compensación solo si el cierre supera 7 días continuos. | D-04, D-05 (amplía la jerarquía) |
+| D-49 | Clases | Salones con aforo. Actividades con instructor, cupo y planes. Sesiones únicas o semanales hasta una fecha. Reservas sin sanciones ni lista de espera, sin ligarse al acceso. Los invitados no reservan. | MVP §7 (clases y reservas fuera de alcance) |
+| D-50 | CFDI | El socio tiene derecho a su CFDI dentro del mes. Desde el inicio debe existir un proceso, aunque sea manual. La integración automática sigue como deuda técnica. | D-19 (parcial) |
+
+## Decisiones posteriores
+
+| ID | Tema | Decisión | Reemplaza a |
+|---|---|---|---|
+| D-51 | Stripe Connect | **Pendiente de decisión** (21 de noviembre de 2026). No se implementa por ahora. Mientras se decide, se conserva la integración de Stripe que ya existe en el backend (`staff/tenant/stripe/`). | D-17 (queda suspendida, no se elimina) |
+
 ## Cambios necesarios en los documentos existentes
 
 ### PLAN.md
-- §2 Stack: Clerk para todos los usuarios, Stripe Connect, frontends en Next.js.
+- §2 Stack: Clerk para todos los usuarios, frontends en Next.js. Stripe Connect queda pendiente (D-51).
 - §3 Usuarios: eliminar simplejwt y aplicar D-03.
 - §5 Reglas: alta en dos canales (D-06), identidad (D-08), sin reembolsos (D-09), plazo forzoso y penalización (D-14), cancelación (D-15).
 - §5 Pases: solo pase de día con tarjeta o sin tarjeta (D-26 a D-28).
 - §5 Acceso: usar la tabla RN-40 del documento maestro.
 - §6 Hardware: decisión local (D-22), conexión permanente (D-24), edad máxima (D-23), lector MIFARE.
-- §7 Stripe: Connect (D-17), folios (D-18).
+- §7 Stripe: folios (D-18). Connect pendiente de decisión (D-51).
 
 ### DATABASE.md
 Se agregan o cambian:
 
 | Modelo | Cambio |
 |---|---|
-| `Organization` | Agregar `stripe_account_id`. |
+| `Organization` | `stripe_account_id` solo si se aprueba Connect (pendiente, D-51). |
 | `AccessPoint` (nuevo) | `gym`, nombre, `is_main`, lector, dispositivo. |
 | `PlanAccessPoint` / `PassTypeAccessPoint` (nuevos) | Relación muchos a muchos. |
 | `IdentityVerification` (nuevo, por usuario y organización) | `status`, documentos, retrato, `verified_by`, `verified_at`, `rejection_reason`. |
@@ -71,6 +103,24 @@ Se agregan o cambian:
 | `AccessPass` | Modalidad `with_card` / `without_card`. Se eliminan semana y quincena. |
 | `CheckIn` | `access_point`, `credential_type`, `opened_by` y `reason` (para remoto y manual). |
 | `DailyCheckInCounter` (nuevo) | Persona, fecha, conteo. |
+
+#### Agregados de la versión 1.1
+
+| Modelo | Cambio |
+|---|---|
+| `ChargeConcept` (nuevo) | `type`, `name`, `amount`, `recurrence`, `first_charge_rule`, `validity`, planes, `active` |
+| `BillingRules` (nuevo, por sucursal) | `window_start_day`, `window_end_day`, `retry_policy`, `grace_days`, `max_failures`, `failure_mode` (`same_charge` / `distinct_months`), `void_on_suspend`, `reconnection_reference`, `renewal_mode`, `term_months`, `notice_days`, `finish_cancel_at_desk`, `revocation_business_days`, `guest_passes_per_month`, `closure_notice_hours`, `compensation_after_days` |
+| `RefundCase` (nuevo) | Caso, conceptos, porcentaje por concepto, plazo y rol que autoriza |
+| `Plan` | `type` (`monthly` / `visits`), `visits`, `validity_days`, `max_members`, áreas y actividades permitidas |
+| `Subscription` | Estados `overdue` y `rescinded`, `failure_count`, `suspended_at`, `visits_remaining`, `valid_until`, `rescission_reason` |
+| `Charge` | Estados de RN-81, `concept` |
+| `AccessArea` (nuevo) | Sucursal, nombre, horario semanal, puntos de acceso |
+| `AreaClosure` (nuevo) | Área o sucursal, inicio, fin, motivo, `notified_at` |
+| `GuestPass` (nuevo) | Socio, invitado, mes, `used_at` |
+| `EventRoom` (nuevo) | Sucursal, nombre, aforo, horario |
+| `Activity` (nuevo) | Nombre, instructor, duración, cupo, planes |
+| `SessionSeries` / `ClassSession` (nuevos) | Repetición (única o semanal + días + fecha final), salón, actividad, hora, estado |
+| `Reservation` (nuevo) | Sesión, socio, estado |
 
 ### Especificación backend Axessa-Bellwort
 Marcarla como **reemplazada** por el documento maestro. Se conservan como referencia:

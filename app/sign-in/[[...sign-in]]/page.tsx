@@ -4,6 +4,10 @@ import { Suspense, type FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSignIn, useUser } from "@clerk/nextjs";
 
+import ChainHeader from "../../chain-header";
+import { usePortal } from "../../portal-context";
+import { PORTALS } from "@/lib/portals";
+
 const SUCCESS_REDIRECT = "/auth/callback";
 
 const isSafeRedirect = (url: string | null): url is string =>
@@ -17,16 +21,20 @@ const describe = (error: ClerkErr) =>
     : null;
 
 function SignInForm() {
+  const portal = usePortal();
+  const portalInfo = PORTALS[portal];
   const { signIn, fetchStatus } = useSignIn();
-  const { isSignedIn } = useUser();
+  const { isLoaded, isSignedIn } = useUser();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [googlePending, setGooglePending] = useState(false);
 
   const redirectUrl =
     searchParams.get("redirect_url") ?? searchParams.get("next");
-  const target = isSafeRedirect(redirectUrl) ? redirectUrl : SUCCESS_REDIRECT;
-  const loading = fetchStatus === "fetching";
+  const target = portal === "legacy" && isSafeRedirect(redirectUrl) ? redirectUrl : SUCCESS_REDIRECT;
+  const loading = !isLoaded || fetchStatus === "fetching" || googlePending || !!isSignedIn;
 
   useEffect(() => {
     if (isSignedIn) router.replace(target);
@@ -58,31 +66,31 @@ function SignInForm() {
   };
 
   const signInWithGoogle = async () => {
+    if (loading) return;
     setError(null);
-    const { error: err } = await signIn.sso({
-      strategy: "oauth_google",
-      redirectUrl: target,
-      redirectCallbackUrl: "/sign-in/sso-callback",
-    });
-    if (err) setError(describe(err));
+    setGooglePending(true);
+    try {
+      const { error: err } = await signIn.sso({
+        strategy: "oauth_google",
+        redirectUrl: target,
+        redirectCallbackUrl: "/sign-in/sso-callback",
+      });
+      if (err) setError(describe(err));
+    } catch {
+      setError("No pudimos iniciar la conexión con Google. Revisa tu conexión e intenta de nuevo.");
+    } finally {
+      setGooglePending(false);
+    }
   };
 
-  return (
-    <main className="mx-auto flex min-h-svh w-full max-w-[520px] flex-col justify-center px-6 py-10">
-      <p className="mb-6 font-display text-[1.4rem] font-semibold tracking-[0.19em]">BELLWORT</p>
-      <h1 className="title mb-2">Inicia sesión</h1>
-      <p className="muted mb-6">Entra a tu cuenta del gimnasio.</p>
+  const admin = portal === "staff" || portal === "platform";
 
-      <button
-        type="button"
-        onClick={signInWithGoogle}
-        disabled={loading}
-        className="secondary w-full"
-      >
-        Continuar con Google
-      </button>
-
-      <p className="caption my-5 text-center">O inicia sesión con correo</p>
+  const content = (
+    <>
+      <h1 id="login-title" className="title mb-2">{portalInfo.title}</h1>
+      <p className="muted mb-6">{portalInfo.description}</p>
+      {!isLoaded && <p role="status" className="notice mb-4">Cargando inicio de sesión…</p>}
+      {isSignedIn && <p role="status" className="notice mb-4">Ya tienes una sesión activa. Te estamos llevando a tu cuenta…</p>}
 
       <form onSubmit={handleSubmit} className="grid gap-[9px]">
         <label htmlFor="email" className="label">
@@ -100,22 +108,66 @@ function SignInForm() {
         <label htmlFor="password" className="label">
           Contraseña
         </label>
+        <div className="flex items-stretch gap-2">
         <input
           id="password"
           name="password"
-          type="password"
+          type={showPassword ? "text" : "password"}
           required
           autoComplete="current-password"
           placeholder="Tu contraseña"
           className="input"
         />
+        <button type="button" className="secondary shrink-0" aria-controls="password" aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>{showPassword ? "Ocultar" : "Mostrar"}</button>
+        </div>
         <button type="submit" disabled={loading} className="primary mt-2 w-full">
           {loading ? "Entrando…" : "Iniciar sesión"}
         </button>
       </form>
 
+      <p className="caption my-5 text-center">O continúa con</p>
+      <button
+        type="button"
+        onClick={signInWithGoogle}
+        disabled={loading}
+        className="secondary w-full"
+      >
+        {googlePending ? "Conectando con Google…" : "Continuar con Google"}
+      </button>
+      {googlePending && <p role="status" className="caption mt-3">Google se abrirá en esta misma pestaña.</p>}
       {error && <p role="alert" className="error mt-4 break-words">{error}</p>}
-    </main>
+    </>
+  );
+
+  // GymStaff y Consola: login del prototipo portal-admin (claro, tarjeta centrada).
+  if (admin)
+    return (
+      <div className="admin-ui admin-login-page">
+        <header className="admin-topbar">
+          <div className="admin-brand">
+            Axessa
+            <span className="admin-brand-caption">{portalInfo.name}</span>
+          </div>
+        </header>
+        <main className="flex-1 px-4">
+          <section className="panel admin-login-card" aria-labelledby="login-title">
+            <p className="eyebrow mb-3">{portal === "platform" ? "Consola Axessa" : "Portal de staff"}</p>
+            {content}
+          </section>
+        </main>
+        <footer className="admin-login-footer">
+          Tecnología <strong>Axessa</strong>
+        </footer>
+      </div>
+    );
+
+  // GymPartner: sistema visual de Bellwort.
+  return (
+    <div className="mx-auto flex min-h-svh w-full max-w-[520px] flex-col sm:my-6 sm:min-h-[calc(100svh-3rem)] sm:overflow-hidden sm:rounded-[20px] sm:border sm:border-neutral-700">
+      <ChainHeader />
+      <main className="flex-1 px-6 py-8 sm:px-9">{content}</main>
+      <footer className="mx-6 border-t border-neutral-800 py-5 text-xs text-neutral-400 sm:mx-9">Tecnología Axessa</footer>
+    </div>
   );
 }
 

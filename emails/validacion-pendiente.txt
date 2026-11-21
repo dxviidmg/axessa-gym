@@ -1,0 +1,18 @@
+Asunto: {{chain_name}}: completa tu validación en mostrador
+
+Hola, {{first_name}}:
+
+Recibimos tu pago de inscripción en {{branch_name}}.
+Para activar tu acceso, falta completar la validación presencial en el mostrador de tu sucursal.
+
+1. Lleva tu INE, pasaporte u otra identificación oficial.
+2. El personal revisará tus datos y capturará tu identificación y fotografía.
+3. Completa las aceptaciones y firma que correspondan a tu expediente.
+
+Tu código de acceso permanecerá bloqueado hasta que el personal complete la validación.
+Consulta el estado en tu cuenta: {{account_url}}
+
+{{chain_name}}
+Tecnología Axessa
+
+Plantilla de integración. Sustituir variables con datos validados del servidor antes de enviar.

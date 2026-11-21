@@ -57,6 +57,7 @@ export default function GymsOverview() {
                 : `${g.pending_verification} por validar`}
             </p>
             <div className="flex flex-wrap gap-2">
+              {staff.role === "owner" && <Link href={`/admin/gimnasios/${g.id}`} className="primary">Configurar sucursal</Link>}
               <Link href={`/admin/socios?gym=${g.id}`} className="secondary">
                 Ver socios
               </Link>

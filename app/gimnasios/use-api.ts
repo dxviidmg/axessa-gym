@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { useAuth } from "@clerk/nextjs";
 
-const API = process.env.NEXT_PUBLIC_API_URL;
+import { API_BASE as API } from "@/lib/api-base";
 
 export function useApi() {
   const { getToken } = useAuth();
