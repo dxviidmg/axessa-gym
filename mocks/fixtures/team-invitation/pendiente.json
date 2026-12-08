@@ -1,0 +1,8 @@
+{
+  "email_hint": "p***@equipo.example",
+  "gym_name": "Sucursal Centro",
+  "role": "receptionist",
+  "status": "invited",
+  "expires_at": "2030-01-01T00:00:00Z",
+  "simulation": true
+}

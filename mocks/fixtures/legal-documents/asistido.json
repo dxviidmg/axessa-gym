@@ -1,0 +1,58 @@
+[
+  {
+    "id": 1,
+    "kind": "privacy",
+    "title": "Aviso de privacidad",
+    "required": true,
+    "current": null,
+    "draft": {
+      "format": "pdf",
+      "sections": [],
+      "file": {
+        "id": 21,
+        "name": "aviso-privacidad-gimnasio.pdf",
+        "size_bytes": 96512,
+        "sha256": "69ad04842cc45a4e588a538b8569e77bda63b70489330e6d359ea7adb9cd7ead",
+        "pages": 2,
+        "text_searchable": true,
+        "uploaded_at": "2026-11-23T17:00:00Z",
+        "uploaded_by": "Axessa · Soporte de ejemplo"
+      },
+      "assisted": true,
+      "revocation_business_days": null,
+      "price_change": null,
+      "updated_at": "2026-11-23T17:00:00Z",
+      "updated_by": "Axessa · Soporte de ejemplo"
+    },
+    "history": [],
+    "reacceptance": null
+  },
+  {
+    "id": 2,
+    "kind": "contract",
+    "title": "Contrato y anexo técnico",
+    "required": true,
+    "current": null,
+    "draft": {
+      "format": "pdf",
+      "sections": [],
+      "file": {
+        "id": 22,
+        "name": "contrato-y-anexo-escaneado.pdf",
+        "size_bytes": 2411200,
+        "sha256": "8a3bbe0508a18ff360166f1a3f0319f5573247a24115d13e0c63b9c5ab6a2c1c",
+        "pages": 9,
+        "text_searchable": false,
+        "uploaded_at": "2026-11-23T17:05:00Z",
+        "uploaded_by": "Axessa · Soporte de ejemplo"
+      },
+      "assisted": true,
+      "revocation_business_days": null,
+      "price_change": null,
+      "updated_at": "2026-11-23T17:05:00Z",
+      "updated_by": "Axessa · Soporte de ejemplo"
+    },
+    "history": [],
+    "reacceptance": null
+  }
+]

@@ -16,7 +16,7 @@ test('sin paquete del backend no se infiere el modo ni el permiso de crear', () 
   const result = gymExperience(undefined, [{ id: 1 }]);
   assert.equal(result.mode, 'unknown');
   assert.equal(result.canCreate, false);
-  assert.equal(result.home, '/admin/gimnasios');
+  assert.equal(result.home, '/admin/cadena');
 });
 
 test('paquete de un gym sin sucursales lleva a crear la primera', () => {
@@ -29,7 +29,7 @@ test('paquete de un gym sin sucursales lleva a crear la primera', () => {
 test('paquete de un gym con su sucursal abre directo su configuración', () => {
   const result = gymExperience(tenant({ gym_count: 1, primary_gym_id: 7, can_create_gym: false }), [{ id: 7 }]);
   assert.equal(result.mode, 'single');
-  assert.equal(result.home, '/admin/gimnasios/7');
+  assert.equal(result.home, '/admin/s/7');
   assert.equal(result.canCreate, false);
 });
 
@@ -47,7 +47,7 @@ test('el gym principal debe estar entre los asignados', () => {
 test('multi con un solo gym conserva el listado de la cadena', () => {
   const result = gymExperience(tenant({ gym_management_mode: 'multi', gym_limit: 3, gym_count: 1 }), [{ id: 7 }]);
   assert.equal(result.mode, 'multi');
-  assert.equal(result.home, '/admin/gimnasios');
+  assert.equal(result.home, '/admin/cadena');
   assert.equal(result.canCreate, true);
 });
 

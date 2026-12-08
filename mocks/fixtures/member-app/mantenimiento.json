@@ -1,0 +1,21 @@
+[
+  {
+    "member_id": 7001,
+    "gym": {
+      "id": 7,
+      "name": "Bellwort · Unión"
+    },
+    "kind": "member",
+    "status": "active",
+    "verification_status": "verified",
+    "subscription": {
+      "status": "active",
+      "plan": "Mensual"
+    },
+    "access": {
+      "allowed": false,
+      "reason": "maintenance_unpaid",
+      "message": "Tu mantenimiento anual de $900.00 está pendiente. Págalo en recepción para volver a entrar; tu mensualidad sigue al corriente."
+    }
+  }
+]

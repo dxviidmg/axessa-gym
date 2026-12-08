@@ -19,7 +19,7 @@ test('los ids de módulo son únicos (cada uno es una ruta)', () => {
 
 test('recepción no ve configuración de precios ni de la plataforma', () => {
   const ids = titles('receptionist');
-  for (const id of ['planes', 'conceptos', 'reglas', 'reembolsos', 'personal', 'organizaciones', 'dispositivos']) assert.equal(ids.includes(id), false, id);
+  for (const id of ['planes', 'conceptos', 'politicas', 'reembolsos', 'personal', 'organizaciones', 'dispositivos']) assert.equal(ids.includes(id), false, id);
   for (const id of ['recepcion', 'accesos', 'clases']) assert.equal(ids.includes(id), true, id);
 });
 
@@ -33,13 +33,6 @@ test('solo el superadmin ve el grupo Plataforma', () => {
 test('los grupos salen en orden y sin grupos vacíos', () => {
   const groups = modulesByGroup('owner').map((entry) => entry.group);
   assert.deepEqual([...groups], ['Operación', 'Configuración', 'Administración']);
-});
-
-test('la ventana de cobro no puede terminar antes de empezar y los reintentos van dentro', () => {
-  const base = { window_start_day: '1', window_end_day: '5', retry_days: '1,3,5', grace_days: '0', max_failures: '3', failure_mode: 'same_charge', void_on_suspend: 'No', reconnection_reference: 'calendar_year', renewal_mode: 'auto', notice_days: '10', finish_cancel_at_desk: 'Sí', revocation_business_days: '10', guest_passes_per_month: '2', closure_notice_hours: '48', compensation_after_days: '7', reservation_open_days: '7', reason: 'Configuración inicial' };
-  assert.equal(validateModule('reglas', base, []), null);
-  assert.match(validateModule('reglas', { ...base, window_end_day: '0' }, []), /Revisa|fin de la ventana/);
-  assert.match(validateModule('reglas', { ...base, retry_days: '1,6' }, []), /reintentos/);
 });
 
 test('una sesión no puede empalmarse en el mismo salón ni superar el aforo', () => {
@@ -58,4 +51,12 @@ test('un cierre normal exige 48 horas de aviso; uno de emergencia no', () => {
   const closure = { name: 'Sauna', start: soon, end: later, emergency: 'No', reason: 'Mantenimiento' };
   assert.match(validateModule('cierres', closure, []), /48 horas/);
   assert.equal(validateModule('cierres', { ...closure, emergency: 'Sí' }, []), null);
+});
+
+test('un caso de reembolso debe devolver al menos un cobro', () => {
+  const base = { name: 'Revocación', days: '10', day_type: 'Días hábiles', authorized_role: 'Propietario' };
+  assert.match(validateModule('reembolsos', base, []), /al menos un cobro/);
+  assert.match(validateModule('reembolsos', { ...base, pct_monthly: '0' }, []), /al menos un cobro/);
+  assert.equal(validateModule('reembolsos', { ...base, pct_monthly: '100' }, []), null);
+  assert.match(validateModule('reembolsos', { ...base, pct_monthly: '120' }, []), /Revisa/);
 });

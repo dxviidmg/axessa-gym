@@ -1,0 +1,51 @@
+[
+  {
+    "id": 7,
+    "name": "Bellwort · Unión",
+    "enrollment_fee": "500.00",
+    "maintenance_fee": "900.00",
+    "setup_state": "active",
+    "membership": null,
+    "plans": [
+      {
+        "id": 71,
+        "name": "Mensual",
+        "monthly_price": "650.00",
+        "benefits": [
+          "Acceso a pesas y cardio",
+          "Horario completo de la sucursal",
+          "Hasta 1 invitado al mes"
+        ]
+      },
+      {
+        "id": 72,
+        "name": "Mensual con clases",
+        "monthly_price": "890.00",
+        "benefits": [
+          "Todo lo del plan Mensual",
+          "Clases grupales con reserva",
+          "Hasta 2 invitados al mes"
+        ]
+      },
+      {
+        "id": 73,
+        "name": "Estudiante",
+        "monthly_price": "520.00",
+        "benefits": [
+          "Acceso a pesas y cardio",
+          "Lunes a viernes de 6:00 a 16:00",
+          "Credencial de estudiante vigente"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "name": "Bellwort · Zapopan",
+    "enrollment_fee": "500.00",
+    "maintenance_fee": "900.00",
+    "setup_state": "draft",
+    "membership": null,
+    "plans": []
+  }
+]

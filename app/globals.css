@@ -103,13 +103,87 @@
   }
 }
 
-/* Approved semantic exception: pending in-person validation stays red/white in both themes. */
-.validation-required {
-  background: #991b1b;
-  color: #ffffff;
-  border: 1px solid #b91c1c;
+/* Acción requerida (docs/18 §10): encabezado rojo con letra blanca y marco rojo; el cuerpo
+   conserva la tarjeta del tema de Bellwort. Rojo #dc2626 con blanco: contraste 4.8:1.
+   Sustituye al bloque rojo sólido anterior (.validation-required). */
+:root { --action-red: #dc2626; }
+.action-required { border: 2px solid var(--action-red); padding: 0; overflow: hidden; box-shadow: 0 0 0 4px rgb(220 38 38 / 0.18); }
+.action-required-band { display: flex; align-items: center; gap: 12px; padding: 14px 24px; background: var(--action-red); color: #ffffff; }
+.action-required-icon { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 999px; background: #ffffff; color: var(--action-red); }
+
+/* Tarjeta de acceso con QR (docs/18 §12 y §13): tarjeta de membresía, no boleto de evento.
+   Franja negra con la marca y cuerpo blanco en ambos temas (el QR siempre negro sobre blanco);
+   marco fijo para que cargar o vencer no mueva la pantalla. Con más de una persona, las tarjetas
+   van en un carrusel que se desliza (scroll-snap) y se asoma la siguiente. */
+.gp-carousel { display: flex; gap: 12px; margin: 0 -24px; padding: 4px 9% 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 9%; scrollbar-width: none; overscroll-behavior-x: contain; }
+.gp-carousel::-webkit-scrollbar { display: none; }
+.gp-carousel:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; border-radius: 12px; }
+.gp-carousel-single { margin: 0; padding: 4px 0 14px; overflow: visible; }
+.gp-slide { flex: 0 0 82%; max-width: 19rem; scroll-snap-align: center; scroll-snap-stop: always; opacity: 0.5; transform: scale(0.95); transition: opacity 0.25s, transform 0.25s; }
+.gp-carousel-single .gp-slide { flex-basis: 100%; margin: 0 auto; }
+.gp-slide.is-active { opacity: 1; transform: none; }
+.gp-ticket-idle { display: grid; place-content: center; justify-items: center; gap: 10px; height: 100%; border-radius: 12px; background: #f4f4f4; color: #737373; font-size: 0.85rem; font-weight: 600; }
+.gp-dots { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.gp-dots > button { width: 10px; height: 10px; border-radius: 999px; background: var(--color-neutral-600); transition: width 0.2s, background-color 0.2s; position: relative; }
+.gp-dots > button::after { content: ""; position: absolute; inset: -17px -8px; }
+.gp-dots > button[aria-pressed="true"] { width: 26px; background: var(--color-white); }
+.gp-dots-label { margin-left: 6px; font-size: 0.8rem; color: var(--color-neutral-400); }
+.gp-ticket { position: relative; width: 100%; margin: 0 auto; padding: 0 18px 16px; border-radius: 18px; background: #ffffff; color: #0a0a0a; box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); overflow: hidden; }
+:root[data-theme="light"] .gp-ticket { box-shadow: 0 10px 28px rgb(0 0 0 / 0.14), 0 0 0 1px rgb(0 0 0 / 0.06); }
+.gp-ticket-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -18px 16px; padding: 12px 18px; background: #0a0a0a; color: #d4d4d4; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.gp-ticket-brand { font-family: var(--font-display); font-size: 0.95rem; font-weight: 600; letter-spacing: 0.22em; color: #ffffff; }
+.gp-ticket-gym { font-size: 0.85rem; color: #525252; }
+.gp-ticket-head > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-ticket-qr { position: relative; aspect-ratio: 1; }
+.gp-ticket-name { margin-top: 14px; font-family: var(--font-display); font-size: 1.5rem; line-height: 1.15; overflow-wrap: anywhere; }
+.gp-ticket-bar { height: 4px; margin-top: 10px; border-radius: 999px; background: #e5e5e5; overflow: hidden; }
+.gp-ticket-bar > span { display: block; height: 100%; border-radius: inherit; background: #0a0a0a; transition: width 0.25s linear; }
+.gp-ticket-time { margin-top: 6px; font-size: 0.85rem; color: #404040; }
+.gp-ticket-overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; }
+.gp-ticket-button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 10px; background: #0a0a0a; color: #ffffff; font-weight: 700; }
+.gp-qr-expired { filter: blur(5px); opacity: 0.25; transition: filter 0.3s, opacity 0.3s; }
+.gp-skeleton { width: 100%; height: 100%; border-radius: 12px; background: linear-gradient(100deg, #eeeeee 30%, #f8f8f8 50%, #eeeeee 70%); background-size: 300% 100%; animation: gp-shimmer 1.1s ease-in-out infinite; }
+.gp-qr-fade { animation: gp-fade 0.22s ease-out; }
+@keyframes gp-fade { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes gp-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* Agenda de clases del socio (docs/18 §14): tira de 7 días y tarjetas de clase. Escala neutral,
+   así funciona en ambos temas de Bellwort. */
+.gp-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.gp-days > button { display: grid; justify-items: center; gap: 2px; min-height: 64px; padding: 8px 0; border-radius: 12px; border: 1px solid var(--color-neutral-700); background: var(--color-neutral-900); color: var(--color-neutral-300); }
+.gp-days > button[aria-pressed="true"] { background: var(--color-white); color: var(--color-black); border-color: var(--color-white); }
+.gp-day-name { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.gp-day-num { font-family: var(--font-display); font-size: 1.3rem; line-height: 1; }
+.gp-day-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; opacity: 0.5; }
+.gp-day-dot.is-mine { opacity: 1; background: var(--action-red); }
+.gp-day-dot.is-empty { opacity: 0; }
+.gp-class { padding: 18px; border-radius: 16px; border: 1px solid var(--color-neutral-700); background: var(--color-neutral-800); }
+.gp-class.is-mine { border: 2px solid var(--color-white); }
+.gp-class.is-cancelled { opacity: 0.6; }
+.gp-class.is-full { background: var(--color-neutral-900); border-style: dashed; }
+.gp-class.is-full h3 { color: var(--color-neutral-300); }
+.gp-class.is-focus { box-shadow: 0 0 0 3px var(--color-white); transition: box-shadow 0.3s; }
+.gp-class.is-cancelled h3 { text-decoration: line-through; }
+.gp-tag { flex: none; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--color-neutral-600); font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.gp-tag.is-mine { background: var(--color-white); color: var(--color-black); border-color: var(--color-white); }
+.gp-small-link { min-height: 40px; padding: 0 6px; font-size: 0.85rem; font-weight: 600; color: var(--color-neutral-300); text-decoration: underline; text-underline-offset: 3px; }
+.gp-small-link:hover { color: var(--color-white); }
+/* Confirmación de reservar o cancelar (docs/18 §17). */
+.gp-dialog { margin: auto; width: min(92vw, 420px); padding: 20px; border-radius: 20px; border: 1px solid var(--color-neutral-700); background: var(--color-neutral-950); color: var(--color-white); }
+.gp-dialog[open] { display: grid; gap: 16px; animation: gp-fade 0.18s ease-out; }
+.gp-dialog::backdrop { background: rgb(0 0 0 / 0.7); }
+.gp-dialog-close { display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 10px; border: 1px solid var(--color-neutral-600); }
+.gp-dialog-class { padding: 14px 16px; border-radius: 14px; background: var(--color-neutral-800); }
+.gp-danger { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 8px; background: var(--action-red); color: #ffffff; font-weight: 700; }
+.gp-danger:disabled { opacity: 0.6; }
+.gp-mine-row { display: flex; width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; min-height: 48px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--color-neutral-900); text-align: left; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-qr-fade { animation: gp-fade 0.01s; }
+  .gp-carousel { scroll-behavior: auto; }
+  .gp-slide { transition: none; }
+  .gp-skeleton { animation: none; }
+  .gp-ticket-bar > span { transition: none; }
 }
-.validation-required :is(p, h2, ul, li) { color: #ffffff; }
 
 /*
  * Portal del personal y consola (GymStaff / Axessa): sistema visual del prototipo
@@ -119,14 +193,37 @@
  * Remapea la escala neutral de Tailwind para que las clases existentes (neutral-*, black,
  * white) se vean con los tonos del prototipo sin reescribir cada pantalla.
  */
-.admin-ui {
+/*
+ * Tema del portal (docs/16): tres capas.
+ * 1. Marca (personalizable por el owner): --a-brand y derivados. Los calcula lib/brand-colors.ts
+ *    y el shell los pone como --a-brand-*-l / -d; sin personalizar, la marca de Axessa.
+ * 2. Semánticos fijos (no personalizables): --s-{success|error|warning|info|neutral}-{fg|bg|border}.
+ * 3. Neutrales de Axessa: lienzo, tarjeta, campo, bordes y texto.
+ * .admin-theme-light / .admin-theme-dark fuerzan un modo dentro de la vista previa de Marca.
+ */
+.admin-ui, .admin-ui .admin-theme-light {
   color-scheme: light;
-  --a-canvas: #f5f5f5;
+  --a-canvas: #f6f7f9;
   --a-card: #ffffff;
-  --a-surface: #f3f3f3;
-  --a-border: #e4e4e4;
-  --a-ink: #191919;
-  --a-muted: #686868;
+  --a-surface: #f1f5f9;
+  --a-border: #e2e8f0;
+  --a-field: #f8fafc;
+  --a-field-border: #94a3b8;
+  --a-ink: #0f172a;
+  --a-muted: #475569;
+  --a-focus: #2563eb;
+  --a-brand: var(--a-brand-l, #0f172a);
+  --a-brand-ink: var(--a-brand-ink-l, #ffffff);
+  --a-brand-soft: var(--a-brand-soft-l, #e7e8eb);
+  --a-brand-hover: var(--a-brand-hover-l, #1e293b);
+  --a-brand-edge: var(--a-brand-edge-l, #0f172a);
+  --a-accent: var(--a-accent-l, var(--a-brand));
+  --s-success-fg: #166534; --s-success-bg: #dcfce7; --s-success-border: #86efac;
+  --s-error-fg: #b91c1c; --s-error-bg: #fee2e2; --s-error-border: #fca5a5;
+  --s-warning-fg: #92400e; --s-warning-bg: #fef3c7; --s-warning-border: #fcd34d;
+  --s-info-fg: #1e40af; --s-info-bg: #dbeafe; --s-info-border: #93c5fd;
+  --s-neutral-fg: #475569; --s-neutral-bg: #f1f5f9; --s-neutral-border: #cbd5e1;
+  --s-danger: #b91c1c; --s-danger-ink: #ffffff;
   --a-shadow: 0 3px 10px #00000008;
   --a-header: 76px;
   --a-sidebar: 268px;
@@ -143,21 +240,36 @@
   --color-neutral-800: #ececec;
   --color-neutral-900: var(--a-surface);
   --color-neutral-950: var(--a-card);
-  --error: #b42318;
+  --error: var(--s-error-fg);
   /* Títulos en Inter, como el prototipo (sustituye Oswald solo aquí). */
   --font-oswald: var(--font-inter);
   background: var(--a-canvas);
   color: var(--a-ink);
   font-size: 14px;
 }
-:root[data-admin-theme="dark"] .admin-ui {
+:root[data-admin-theme="dark"] .admin-ui, .admin-ui .admin-theme-dark {
   color-scheme: dark;
   --a-canvas: #111111;
   --a-card: #1a1a1a;
   --a-surface: #262626;
   --a-border: #353535;
+  --a-field: #202020;
+  --a-field-border: #737b87;
   --a-ink: #f0f0f0;
   --a-muted: #b1b1b1;
+  --a-focus: #93c5fd;
+  --a-brand: var(--a-brand-d, #f0f0f0);
+  --a-brand-ink: var(--a-brand-ink-d, #0f172a);
+  --a-brand-soft: var(--a-brand-soft-d, #303030);
+  --a-brand-hover: var(--a-brand-hover-d, #d4d4d4);
+  --a-brand-edge: var(--a-brand-edge-d, #f0f0f0);
+  --a-accent: var(--a-accent-d, var(--a-brand));
+  --s-success-fg: #bbf7d0; --s-success-bg: #14351f; --s-success-border: #2f6b43;
+  --s-error-fg: #fecaca; --s-error-bg: #3b1515; --s-error-border: #7f2a2a;
+  --s-warning-fg: #fde68a; --s-warning-bg: #3a2a0a; --s-warning-border: #7a5a12;
+  --s-info-fg: #bfdbfe; --s-info-bg: #10233f; --s-info-border: #2c4f86;
+  --s-neutral-fg: #cbd5e1; --s-neutral-bg: #262b33; --s-neutral-border: #475569;
+  --s-danger: #f87171; --s-danger-ink: #1a0505;
   --a-shadow: none;
   --color-neutral-50: #f7f7f7;
   --color-neutral-100: #ececec;
@@ -166,14 +278,28 @@
   --color-neutral-500: #5c5c5c;
   --color-neutral-600: #4a4a4a;
   --color-neutral-800: #2e2e2e;
-  --error: oklch(0.78 0.12 25);
 }
+/* La vista previa en claro dentro del modo oscuro conserva la escala neutral clara. */
+.admin-ui .admin-theme-light {
+  --color-black: var(--a-canvas);
+  --color-white: var(--a-ink);
+  --color-neutral-50: #111111;
+  --color-neutral-100: #1f1f1f;
+  --color-neutral-200: #2e2e2e;
+  --color-neutral-300: #454545;
+  --color-neutral-500: #c4c4c4;
+  --color-neutral-600: #d4d4d4;
+  --color-neutral-800: #ececec;
+  background: var(--a-canvas);
+  color: var(--a-ink);
+}
+.admin-ui .admin-theme-dark { background: var(--a-canvas); color: var(--a-ink); }
 .admin-ui :is(h1, h2, h3) {
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 .admin-ui :focus-visible {
-  outline: 2px solid var(--a-ink);
+  outline: 2px solid var(--a-focus);
   outline-offset: 2px;
 }
 
@@ -185,7 +311,7 @@
     line-height: 1.05;
   }
   .admin-ui .eyebrow {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.12em;
     color: var(--a-muted);
@@ -204,33 +330,51 @@
     box-shadow: var(--a-shadow);
     padding: 22px;
   }
+  /* Botón principal: color de marca con texto legible calculado (docs/16 §7). */
   .admin-ui .primary {
-    background: var(--a-ink);
-    color: var(--a-card);
-    border: 1px solid var(--a-ink);
+    background: var(--a-brand);
+    color: var(--a-brand-ink);
+    border: 1px solid var(--a-brand-edge);
     border-radius: 8px;
-    font-size: 12px;
-    padding: 12px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 11px 18px;
   }
-  .admin-ui .primary:hover { background: var(--a-ink); text-decoration: underline; }
+  .admin-ui .primary:hover { background: var(--a-brand-hover); }
+  /* Secundario: neutro con borde definido; no se confunde con una tarjeta. */
   .admin-ui .secondary {
     background: var(--a-card);
     color: var(--a-ink);
-    border: 1px solid var(--a-border);
-    border-radius: 8px;
-    font-size: 12px;
-  }
-  .admin-ui .secondary:hover { background: var(--a-surface); }
-  .admin-ui .quiet { font-size: 12px; }
-  .admin-ui .input {
-    background: var(--a-card);
-    color: var(--a-ink);
-    border: 1px solid var(--a-border);
+    border: 1px solid var(--a-field-border);
     border-radius: 8px;
     font-size: 14px;
+    font-weight: 500;
   }
+  .admin-ui .secondary:hover { background: var(--a-surface); }
+  /* Enlace reconocible sin hover. */
+  .admin-ui .quiet { font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+  /* Acción destructiva: rojo y verbo preciso. */
+  .admin-ui .danger {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-semibold;
+    background: var(--s-danger);
+    color: var(--s-danger-ink);
+    border: 1px solid var(--s-danger);
+    font-size: 14px;
+  }
+  .admin-ui .danger:hover { filter: brightness(0.92); }
+  /* Campo: fondo propio y borde reconocible; error y deshabilitado diferenciados. */
+  .admin-ui .input {
+    background: var(--a-field);
+    color: var(--a-ink);
+    border: 1px solid var(--a-field-border);
+    border-radius: 8px;
+    font-size: 15px;
+  }
+  .admin-ui .input:focus { border-color: var(--a-focus); }
+  .admin-ui .input[aria-invalid="true"] { border-color: var(--s-error-fg); box-shadow: 0 0 0 1px var(--s-error-fg); }
+  .admin-ui .input:disabled { background: var(--a-surface); color: var(--a-muted); border-style: dashed; cursor: not-allowed; }
   .admin-ui .input::placeholder { color: var(--a-muted); }
-  .admin-ui .label { font-size: 12px; font-weight: 600; }
+  .admin-ui .label { font-size: 13px; font-weight: 600; }
   .admin-ui .caption { font-size: 12px; color: var(--a-muted); }
   .admin-ui .muted { color: var(--a-muted); }
   /* Aviso con el estilo module-notice del prototipo. */
@@ -243,12 +387,19 @@
     line-height: 1.7;
     padding: 12px 15px;
   }
+  /* Etiqueta de estado: neutral por defecto; .status-* con su familia semántica fija. */
   .admin-ui .badge {
-    border: 1px solid var(--a-border);
-    background: var(--a-surface);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--s-neutral-border);
+    background: var(--s-neutral-bg);
+    color: var(--s-neutral-fg);
     border-radius: 30px;
-    padding: 4px 10px;
-    font-size: 10px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
   }
   .admin-ui .row {
     border-color: var(--a-border);
@@ -270,7 +421,7 @@
 /* Shell del portal: encabezado fijo, barra lateral blanca y contenido sobre fondo gris. */
 .admin-topbar {
   position: sticky;
-  top: 0;
+  top: var(--a-demo, 0px);
   z-index: 40;
   display: flex;
   align-items: center;
@@ -325,7 +476,7 @@
 }
 .admin-sidebar {
   position: fixed;
-  top: var(--a-header);
+  top: calc(var(--a-header) + var(--a-demo, 0px));
   left: 0;
   bottom: 0;
   z-index: 35;
@@ -365,8 +516,19 @@
   color: var(--a-muted);
 }
 .admin-nav-link:hover { color: var(--a-ink); background: var(--a-surface); }
-.admin-nav-link[aria-current="page"] { background: var(--a-ink); color: var(--a-card); box-shadow: 0 3px 8px #0001; }
+.admin-nav-link[aria-current="page"] { background: var(--a-brand); color: var(--a-brand-ink); box-shadow: 0 3px 8px #0001; }
 .admin-nav-link svg { flex-shrink: 0; }
+/* Sucursal en preparación (D-64): aviso arriba del menú que lleva al Inicio. */
+.admin-draft-banner { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 9px 12px; border: 1px dashed var(--a-border); border-radius: 10px; color: var(--a-ink); font-size: 13px; text-decoration: none; }
+.admin-draft-banner:hover { background: var(--a-surface); }
+.admin-draft-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 999px; background: #d97706; }
+/* Franja de asistencia de Axessa (superadmin, D-64). */
+.admin-assist-banner { margin: 0 0 24px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--a-border); background: var(--a-surface); color: var(--a-ink); font-size: 13px; }
+/* Selector de sucursal en la barra superior (owner de varias y superadmin). */
+.admin-switcher { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border: 1px solid var(--a-border); border-radius: 10px; background: var(--a-card); color: var(--a-ink); }
+.admin-switcher select { max-width: 220px; min-height: 34px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.admin-switcher select:focus-visible { outline: 2px solid var(--a-ink); outline-offset: 2px; }
+.admin-switcher option { color: #111; }
 .admin-session { display: flex; align-items: center; gap: 11px; margin-top: auto; padding: 20px 10px 6px; border-top: 1px solid var(--a-border); }
 .admin-powered { margin-top: 18px; text-align: center; font-size: 10px; color: var(--a-muted); }
 .admin-powered strong { color: var(--a-ink); font-size: 11px; }
@@ -387,7 +549,17 @@
   .admin-drawer-open .admin-sidebar { display: flex; }
   .admin-drawer-open .admin-backdrop { display: block; position: fixed; inset: 0; z-index: 90; border: 0; background: #0008; }
   .admin-main { margin-left: 0; padding: 24px 18px; }
+  /* Móvil: la barra superior no debe ensanchar la página (selector y marca se recortan). */
+  .admin-topbar > * { min-width: 0; }
+  .admin-switcher { flex: 0 1 auto; min-width: 0; padding: 0 8px; }
+  .admin-switcher select { max-width: 132px; text-overflow: ellipsis; }
 }
+@media (max-width: 420px) {
+  .admin-brand { font-size: 15px; }
+  .admin-switcher svg { display: none; }
+}
+/* Los hijos de grids y flex del contenido pueden encogerse: evita desbordes en 390 px. */
+.admin-main-inner, .admin-main-inner .grid > *, .admin-main-inner nav { min-width: 0; }
 
 /* Inicio de sesión del personal y la consola (login del prototipo). */
 .admin-login-page { min-height: 100svh; display: flex; flex-direction: column; }
@@ -405,7 +577,261 @@
   .admin-compact .admin-workspace { justify-content: center; padding: 0 0 22px; }
   .admin-compact .admin-nav-group { height: 0; overflow: hidden; padding: 0; margin: 12px 8px; border-top: 1px solid var(--a-border); }
   .admin-compact .admin-nav-link { justify-content: center; padding-inline: 10px; }
+  .admin-compact .admin-draft-banner { justify-content: center; }
   .admin-compact .admin-session { justify-content: center; padding-inline: 0; }
 }
 @media (max-width: 860px) { .admin-drawer-close { display: inline-grid; } }
 @media (prefers-reduced-motion: reduce) { .admin-sidebar, .admin-main { transition: none; } }
+
+/* Demo local sin Clerk (docs/14): franja permanente, visible en cualquier portal. */
+/* Altura fija y pegada arriba: la barra superior y la lateral se recorren lo mismo (--a-demo). */
+:root:has(.demo-banner-fixed) { --a-demo: 36px; }
+.demo-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 16px; background: #fde68a; color: #1c1917; font-size: 13px; line-height: 1.4; }
+.demo-banner a { color: inherit; font-weight: 600; text-decoration: underline; margin-left: auto; white-space: nowrap; }
+.demo-banner-fixed { position: sticky; top: 0; z-index: 60; height: 36px; flex-wrap: nowrap; padding-block: 0; overflow: hidden; }
+.demo-banner-fixed > * { white-space: nowrap; }
+.demo-banner-fixed > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .demo-banner-fixed > strong { display: none; } .demo-banner-fixed > span::before { content: "Demo local · "; font-weight: 700; } }
+
+/* Contador de una pestaña (doc 15 §9): legible en la pestaña activa y en la inactiva, en ambos temas. */
+.admin-ui .tab-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: 8px; padding: 0 7px; border-radius: 999px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--a-ink, #111); color: var(--a-card, #fff); }
+.admin-ui .primary .tab-count, .admin-ui [aria-current="page"] .tab-count { background: var(--a-card, #fff); color: var(--a-ink, #111); }
+/* Cola de validación en móvil: datos del socio arriba y acciones debajo, sin truncar el nombre. */
+.admin-ui .row.queue-row { display: grid; gap: 10px; }
+.admin-ui .queue-row .queue-name { white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 640px) { .admin-ui .row.queue-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } }
+
+/* ---- Tema del portal: estados, pestañas y buscador (docs/16 §5 y §7) ---- */
+.admin-ui .status-success { --tone-fg: var(--s-success-fg); --tone-bg: var(--s-success-bg); --tone-border: var(--s-success-border); }
+.admin-ui .status-error { --tone-fg: var(--s-error-fg); --tone-bg: var(--s-error-bg); --tone-border: var(--s-error-border); }
+.admin-ui .status-warning { --tone-fg: var(--s-warning-fg); --tone-bg: var(--s-warning-bg); --tone-border: var(--s-warning-border); }
+.admin-ui .status-info { --tone-fg: var(--s-info-fg); --tone-bg: var(--s-info-bg); --tone-border: var(--s-info-border); }
+.admin-ui .status-neutral { --tone-fg: var(--s-neutral-fg); --tone-bg: var(--s-neutral-bg); --tone-border: var(--s-neutral-border); }
+.admin-ui .badge:is(.status-success, .status-error, .status-warning, .status-info, .status-neutral),
+.admin-ui .notice:is(.status-success, .status-error, .status-warning, .status-info, .status-neutral) {
+  color: var(--tone-fg); background: var(--tone-bg); border-color: var(--tone-border);
+}
+.admin-ui .notice:is(.status-success, .status-error, .status-warning, .status-info, .status-neutral) a { color: inherit; }
+.admin-ui .notice { font-size: 13px; }
+
+/* Buscador: superficie y borde propios, lupa y "Limpiar". */
+.admin-ui .search-field { position: relative; display: flex; align-items: center; }
+.admin-ui .search-field > svg { position: absolute; left: 12px; color: var(--a-muted); pointer-events: none; }
+.admin-ui .search-field > .input { width: 100%; padding-left: 38px; padding-right: 84px; }
+.admin-ui .search-field > button { position: absolute; right: 6px; min-height: 34px; padding: 0 10px; border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: underline; color: var(--a-ink); }
+.admin-ui .search-field > button:hover { background: var(--a-surface); }
+
+/* Muestra de color en Marca. */
+.admin-ui .brand-preview { background: var(--a-canvas); color: var(--a-ink); border: 1px solid var(--a-border); border-radius: 12px; padding: 16px; min-width: 0; }
+.admin-ui .brand-preview .label { color: var(--a-muted); }
+.admin-ui .swatch { width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--a-field-border); padding: 2px; background: var(--a-card); cursor: pointer; }
+
+
+/* ---- Jerarquía de controles (docs/17) ----
+ * Botón = rectángulo (8 px) con relleno o borde, texto 600 centrado y sombra hacia afuera.
+ * Campo = fondo de campo con sombra hacia adentro y texto a la izquierda.
+ * Estado = píldora sin hover (no es clicable). Pestaña = texto con barra inferior, sin caja.
+ * Catálogo vivo: /admin/componentes (solo fuera de producción).
+ */
+@layer components {
+.admin-ui, .admin-ui .admin-theme-light {
+  --a-button: #ffffff;
+  --a-button-hover: #eef2f6;
+  --a-button-border: #94a3b8;
+  --a-button-shadow: 0 1px 2px rgb(15 23 42 / 0.14);
+  --a-field-shadow: inset 0 1px 2px rgb(15 23 42 / 0.06);
+}
+:root[data-admin-theme="dark"] .admin-ui, .admin-ui .admin-theme-dark {
+  --a-button: #2a2a2a;
+  --a-button-hover: #363636;
+  --a-button-border: #808894;
+  --a-button-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 1px 2px rgb(0 0 0 / 0.5);
+  --a-field-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35);
+}
+
+/* Base común de todos los botones. */
+.admin-ui :is(.primary, .secondary, .tertiary, .quiet, .danger, .danger-outline, .icon-button) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; border-radius: 8px; font-size: 14px; font-weight: 600; line-height: 1.2;
+  cursor: pointer; transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s, color 0.15s;
+}
+.admin-ui :is(.primary, .secondary, .danger, .danger-outline, .icon-button):not(:disabled):active { transform: translateY(1px); }
+.admin-ui :is(.primary, .secondary, .tertiary, .quiet, .danger, .danger-outline, .icon-button):disabled,
+.admin-ui :is(.primary, .secondary, .tertiary, .quiet, .danger, .danger-outline, .icon-button)[aria-disabled="true"] {
+  opacity: 0.5; cursor: not-allowed; box-shadow: none; filter: none;
+}
+
+/* 1. Principal: relleno de marca. Uno por vista o por bloque. */
+.admin-ui .primary { padding: 0 18px; box-shadow: var(--a-button-shadow); text-decoration: none; }
+.admin-ui .primary:not(:disabled):hover { background: var(--a-brand-hover); }
+
+/* 2. Secundario: superficie de botón, borde marcado y sombra. */
+.admin-ui .secondary {
+  padding: 0 16px; background: var(--a-button); color: var(--a-ink);
+  border: 1px solid var(--a-button-border); box-shadow: var(--a-button-shadow); text-decoration: none;
+}
+.admin-ui .secondary:not(:disabled):hover { background: var(--a-button-hover); border-color: var(--a-ink); }
+
+/* 3. Terciario: texto subrayado sin caja; para acciones de bajo peso (Quitar, Cerrar detalle). */
+.admin-ui :is(.tertiary, .quiet) {
+  min-height: 40px; padding: 0 8px; background: transparent; border: 0; color: var(--a-ink);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.admin-ui :is(.tertiary, .quiet):not(:disabled):hover { background: var(--a-surface); text-decoration-thickness: 2px; }
+
+/* 4. Peligro: relleno rojo para confirmar; contorno rojo para abrir la confirmación. */
+.admin-ui .danger { padding: 0 16px; box-shadow: var(--a-button-shadow); }
+.admin-ui .danger-outline {
+  padding: 0 16px; background: var(--a-button); color: var(--s-error-fg);
+  border: 1px solid var(--s-error-border); box-shadow: var(--a-button-shadow);
+}
+.admin-ui .danger-outline:not(:disabled):hover { background: var(--s-error-bg); border-color: var(--s-error-fg); }
+
+/* 5. Solo icono: cuadrado de 44 px con borde; siempre con aria-label y title. */
+.admin-ui .icon-button {
+  width: 44px; padding: 0; background: var(--a-button); color: var(--a-ink);
+  border: 1px solid var(--a-button-border); box-shadow: var(--a-button-shadow);
+}
+.admin-ui .icon-button:not(:disabled):hover { background: var(--a-button-hover); border-color: var(--a-ink); }
+
+/* Tamaño compacto para listas densas (mín. 36 px; en móvil vuelve a 44 px). */
+.admin-ui :is(.primary, .secondary, .danger, .danger-outline).btn-sm { min-height: 36px; padding: 0 12px; font-size: 13px; }
+@media (max-width: 640px) { .admin-ui :is(.primary, .secondary, .danger, .danger-outline).btn-sm { min-height: 44px; } }
+
+/* Enlace dentro de texto. */
+.admin-ui :is(a.link, a.underline, .link) {
+  color: var(--a-ink); font-weight: 600; text-decoration: underline;
+  text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.admin-ui :is(a.link, a.underline, .link):hover { text-decoration-thickness: 2px; }
+
+/* Campo: sombra hacia adentro para no confundirse con un botón. */
+.admin-ui .input { box-shadow: var(--a-field-shadow); }
+.admin-ui .input:hover:not(:disabled):not(:focus) { border-color: var(--a-ink); }
+.admin-ui .input:focus { outline: 2px solid var(--a-focus); outline-offset: 1px; border-color: var(--a-focus); }
+
+/* Selector de vista (Próximas / Anteriores, filtros): grupo con una opción elegida. */
+.admin-ui .segmented {
+  display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; max-width: 100%;
+  border: 1px solid var(--a-border); border-radius: 10px; background: var(--a-surface);
+}
+.admin-ui .segmented > button {
+  min-height: 38px; padding: 0 14px; border-radius: 7px; border: 1px solid transparent;
+  background: transparent; color: var(--a-muted); font-size: 14px; font-weight: 600;
+}
+.admin-ui .segmented > button:hover { color: var(--a-ink); background: var(--a-button-hover); }
+.admin-ui .segmented > button[aria-pressed="true"] {
+  background: var(--a-card); color: var(--a-ink); border-color: var(--a-brand-edge); box-shadow: var(--a-button-shadow);
+}
+
+/* Pestañas: texto con barra inferior sobre una línea; no parecen botones. */
+.admin-ui .admin-tabs {
+  display: flex; gap: 4px; max-width: 100%; overflow-x: auto; scrollbar-width: thin;
+  border-bottom: 1px solid var(--a-border);
+}
+.admin-ui .admin-tab {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; margin-bottom: -1px;
+  border: 0; border-bottom: 3px solid transparent; border-radius: 6px 6px 0 0; white-space: nowrap;
+  background: transparent; color: var(--a-muted); font-size: 14px; font-weight: 600; text-decoration: none;
+}
+.admin-ui .admin-tab:hover { color: var(--a-ink); background: var(--a-surface); border-bottom-color: var(--a-button-border); }
+.admin-ui .admin-tab[aria-current="page"] { color: var(--a-ink); font-weight: 700; border-bottom-color: var(--a-brand-edge); background: transparent; }
+.admin-ui .admin-tab .tab-count { background: var(--a-surface); color: var(--a-ink); border: 1px solid var(--a-border); }
+.admin-ui .admin-tab[aria-current="page"] .tab-count { background: var(--a-brand); color: var(--a-brand-ink); border-color: var(--a-brand-edge); }
+
+/* Filas y tarjetas que abren algo: flecha a la derecha y borde al pasar. */
+.admin-ui a.row { cursor: pointer; text-decoration: none; }
+.admin-ui a.row > :first-child { flex: 1 1 auto; min-width: 0; }
+.admin-ui a.row::after {
+  content: ""; flex: none; width: 18px; height: 18px; background: var(--a-muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.admin-ui a:is(.row, .panel, .card):hover { border-color: var(--a-button-border); background: var(--a-surface); }
+.admin-ui a.row:hover::after { background: var(--a-ink); }
+.admin-ui a:is(.panel, .card) { text-decoration: none; transition: border-color 0.15s, background-color 0.15s; }
+
+/* Las etiquetas de estado no son botones. */
+.admin-ui .badge { cursor: default; }
+}
+
+/* ---- Captura de identidad en mostrador (docs/19) ----
+ * Marco de tarjeta con esquinas y línea de escaneo para la identificación; óvalo tipo Face ID para
+ * el rostro. Antes de abrir la cámara, una animación muestra cómo colocar la INE o el rostro.
+ */
+.admin-ui .capture-frame { position: relative; width: 100%; margin: 0 auto; overflow: hidden; border-radius: 16px; border: 1px solid var(--a-border); background: #111111; }
+.admin-ui .capture-frame.is-card { max-width: 32rem; }
+.admin-ui .capture-frame.is-face { max-width: 20rem; }
+.admin-ui .capture-overlay { position: absolute; inset: 0; pointer-events: none; }
+.admin-ui .capture-card-guide { position: absolute; inset: 8%; border-radius: 12px; box-shadow: 0 0 0 999px rgb(0 0 0 / 0.45); overflow: hidden; }
+.admin-ui .capture-corner { position: absolute; width: 28px; height: 28px; border: 4px solid #22c55e; }
+.admin-ui .capture-corner.tl { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 12px; }
+.admin-ui .capture-corner.tr { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 12px; }
+.admin-ui .capture-corner.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 12px; }
+.admin-ui .capture-corner.br { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 12px; }
+.admin-ui .capture-scan { position: absolute; left: 4%; right: 4%; height: 2px; background: linear-gradient(90deg, transparent, #22c55e, transparent); animation: capture-scan 2.2s ease-in-out infinite; }
+.admin-ui .capture-face-mask { position: absolute; inset: 0; width: 100%; height: 100%; }
+.admin-ui .capture-face-ring { fill: none; stroke: #22c55e; stroke-width: 4; stroke-dasharray: 14 10; animation: capture-ring 6s linear infinite; }
+.admin-ui .capture-chip { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: 90%; padding: 6px 12px; border-radius: 999px; background: rgb(0 0 0 / 0.7); color: #ffffff; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin-ui .capture-demo { position: relative; height: 100%; background: #262626; }
+.admin-ui .capture-demo-frame { fill: none; stroke: #22c55e; stroke-width: 3; stroke-dasharray: 10 8; }
+.admin-ui .capture-demo-card { animation: capture-card-in 3.6s ease-in-out infinite; transform-origin: 158px 100px; }
+.admin-ui .capture-demo-ok { opacity: 0; animation: capture-ok 3.6s ease-in-out infinite; transform-origin: 158px 100px; }
+.admin-ui .capture-demo-oval { fill: #171717; stroke: #525252; stroke-width: 3; }
+.admin-ui .capture-demo-face { animation: capture-face-in 3.6s ease-in-out infinite; transform-origin: 150px 185px; }
+.admin-ui .capture-demo-ring { fill: none; stroke: #22c55e; stroke-width: 6; stroke-dasharray: 700; stroke-dashoffset: 700; animation: capture-ring-fill 3.6s ease-in-out infinite; }
+.admin-ui .capture-flip-front { transform-origin: 158px 100px; animation: capture-flip-front 4.2s ease-in-out infinite; }
+.admin-ui .capture-flip-back { transform-origin: 158px 100px; transform: scaleX(0); animation: capture-flip-back 4.2s ease-in-out infinite; }
+.admin-ui .capture-flip-ok { animation-name: capture-flip-ok; animation-duration: 4.2s; }
+@keyframes capture-flip-front { 0%, 20% { transform: scaleX(1); } 32%, 100% { transform: scaleX(0); } }
+@keyframes capture-flip-back { 0%, 32% { transform: scaleX(0); } 44%, 100% { transform: scaleX(1); } }
+@keyframes capture-flip-ok { 0%, 58% { opacity: 0; transform: scale(0.6); } 66%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes capture-scan { 0%, 100% { top: 8%; } 50% { top: 90%; } }
+@keyframes capture-ring { to { stroke-dashoffset: -240; } }
+@keyframes capture-card-in { 0% { transform: translate(90px, 50px) rotate(-14deg) scale(0.8); opacity: 0; } 30%, 100% { transform: none; opacity: 1; } }
+@keyframes capture-ok { 0%, 45% { opacity: 0; transform: scale(0.6); } 55%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes capture-face-in { 0% { transform: translateX(-60px) rotate(-12deg); opacity: 0.4; } 35%, 100% { transform: none; opacity: 1; } }
+@keyframes capture-ring-fill { 0%, 35% { stroke-dashoffset: 700; } 80%, 100% { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .admin-ui .capture-scan, .admin-ui .capture-face-ring, .admin-ui .capture-demo-card, .admin-ui .capture-demo-face, .admin-ui .capture-demo-ring, .admin-ui .capture-demo-ok { animation: none; }
+  .admin-ui .capture-demo-ok { opacity: 1; }
+  .admin-ui .capture-flip-front { animation: none; transform: scaleX(0); }
+  .admin-ui .capture-flip-back { animation: none; transform: none; }
+  .admin-ui .capture-demo-ring { stroke-dashoffset: 0; }
+}
+/* Pasos y revisión de la primera visita (docs/19). */
+.admin-ui .validation-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.admin-ui .validation-steps > li { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 3px solid var(--a-border); font-size: 13px; font-weight: 600; color: var(--a-muted); min-width: 0; }
+.admin-ui .validation-steps > li > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-ui .validation-steps > li[aria-current="step"] { border-top-color: var(--a-brand-edge); color: var(--a-ink); }
+.admin-ui .validation-steps > li.is-done { border-top-color: var(--s-success-fg); color: var(--a-ink); }
+.admin-ui .validation-step-dot { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 999px; border: 1px solid currentColor; font-size: 12px; }
+.admin-ui .validation-steps > li.is-done .validation-step-dot { background: var(--s-success-fg); border-color: var(--s-success-fg); color: var(--a-card); }
+/* Revisión de capturas (docs/18 §18): foto, frente y reverso juntos en escritorio; apilados en móvil.
+   La vista previa tiene alto común para alinear encabezados y acciones; cada imagen se muestra
+   completa (object-contain), sin estirarla ni recortarla. */
+.admin-ui .validation-anchor { scroll-margin-top: calc(var(--a-header) + var(--a-demo, 0px) + 16px); }
+.admin-ui .validation-anchor:focus { outline: none; }
+.admin-ui .validation-anchor:focus-visible { outline: 2px solid var(--a-ink); outline-offset: 4px; border-radius: 4px; }
+.admin-ui .capture-review { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.admin-ui .capture-review-wrap { container-type: inline-size; }
+@container (min-width: 700px) {
+  .admin-ui .capture-review { grid-template-columns: minmax(0, 15rem) repeat(var(--review-docs, 2), minmax(0, 22.5rem)); justify-content: start; }
+  .admin-ui .capture-review-actions { grid-template-columns: minmax(0, 1fr); }
+}
+.admin-ui .capture-review > li { display: grid; min-width: 0; }
+.admin-ui .capture-review-card { display: grid; grid-template-rows: auto 1fr auto; gap: 12px; padding: 14px; border-radius: 12px; border: 1px solid var(--a-border); background: var(--a-card); min-width: 0; }
+.admin-ui .capture-review-card .badge { display: inline-flex; align-items: center; gap: 4px; }
+.admin-ui .capture-review-preview { display: flex; align-items: center; justify-content: center; height: 220px; border-radius: 8px; border: 1px solid var(--a-border); background: #111111; overflow: hidden; }
+.admin-ui .capture-review-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.admin-ui .capture-review-actions { display: grid; gap: 8px; }
+@container (min-width: 420px) and (max-width: 699px) { .admin-ui .capture-review-actions { grid-template-columns: 1fr 1fr; } }
+/* Visor ampliado: ajusta a la pantalla o se acerca al 200 % con desplazamiento. */
+.admin-ui .capture-viewer { width: min(96vw, 1200px); max-height: 92vh; margin: auto; padding: 0; border-radius: 14px; border: 1px solid var(--a-border); background: var(--a-card); color: var(--a-ink); }
+.admin-ui .capture-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.admin-ui .capture-viewer::backdrop { background: rgb(0 0 0 / 0.75); }
+.admin-ui .capture-viewer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--a-border); }
+.admin-ui .capture-viewer-body { overflow: auto; background: #111111; display: grid; place-items: center; min-height: 0; max-height: calc(92vh - 72px); }
+.admin-ui .capture-viewer-body:focus-visible { outline: 2px solid var(--a-ink); outline-offset: -2px; }
+.admin-ui .capture-viewer-body img { max-width: 100%; max-height: calc(92vh - 72px); object-fit: contain; }
+.admin-ui .capture-viewer-body.is-zoomed { place-items: start; }
+.admin-ui .capture-viewer-body.is-zoomed img { max-width: none; max-height: none; width: 200%; }

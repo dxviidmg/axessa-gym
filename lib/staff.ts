@@ -1,18 +1,13 @@
-export type Role = "owner" | "manager" | "receptionist" | "superadmin";
+import type { Me, Role } from "./api/types";
 
-export type StaffMe = {
-  tenant?: import("./gym-experience").TenantCapabilities;
-  id: number;
-  first_name: string;
-  last_name: string;
-  email: string;
-  staff?: { role: Role; gyms: { id: number; name: string }[] };
-};
+// Contrato de GET /api/me/ (docs/api/openapi.yaml).
+export type { Role };
+export type StaffMe = Me;
 
 export const ROLE_LABEL: Record<Role, string> = {
-  owner: "Owner",
-  manager: "Manager",
-  receptionist: "Recepción",
+  owner: "Propietario",
+  manager: "Gerente",
+  receptionist: "Recepcionista",
   superadmin: "Superadmin",
 };
 
@@ -20,6 +15,10 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const canReject = (role: Role) => role === "owner" || role === "manager";
 // Verificar y capturar documentos lo hace quien atiende el mostrador.
 export const canCapture = (role: Role) => role !== "superadmin";
+// Las imágenes de la identificación (INE o pasaporte) solo se necesitan para validar. Ya validado el
+// socio, recepción solo ve su fotografía; gerente y propietario conservan el acceso para auditoría.
+// El backend debe aplicar la misma regla al servir el archivo: ocultarlo aquí no es protección.
+export const canViewIdDocuments = (role: Role, verified: boolean) => !(verified && role === "receptionist");
 
 export const canEditPrices = (role: Role) => role === "owner";
 export const canRescind = (role: Role) => role === "owner" || role === "manager";

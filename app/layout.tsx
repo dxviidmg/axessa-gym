@@ -5,7 +5,11 @@ import { connection } from "next/server";
 import { headers } from "next/headers";
 import { portalFromHost } from "@/lib/portals";
 import { PortalProvider } from "./portal-context";
+import MockProvider from "./mock-provider";
 import { ClerkProvider } from "@clerk/nextjs";
+import { demoSetup, isDemoRequest } from "@/lib/demo-mode";
+import ClerkSession from "./clerk-session";
+import DemoSession from "./demo/demo-session";
 import "./globals.css";
 
 const oswald = Oswald({
@@ -26,10 +30,26 @@ export const metadata: Metadata = {
 };
 
 // ClerkProvider lee la fecha al prerenderizar; con cacheComponents debe ir en runtime.
+// Demo local (docs/14): el servidor decide con el entorno y el host; entonces no se monta Clerk.
 async function Auth({ children }: { children: React.ReactNode }) {
   await connection();
-  const portal = portalFromHost((await headers()).get("host") ?? "");
-  return <ClerkProvider signInUrl="/sign-in"><PortalProvider portal={portal}>{children}</PortalProvider></ClerkProvider>;
+  const host = (await headers()).get("host") ?? "";
+  const portal = portalFromHost(host);
+  const setup = demoSetup(process.env);
+  if (setup.error) return <DemoConfigError message={setup.error} />;
+  if (isDemoRequest(process.env, host))
+    return <PortalProvider portal={portal}><DemoSession><MockProvider>{children}</MockProvider></DemoSession></PortalProvider>;
+  return <ClerkProvider signInUrl="/sign-in"><ClerkSession><PortalProvider portal={portal}><MockProvider>{children}</MockProvider></PortalProvider></ClerkSession></ClerkProvider>;
+}
+
+// Configuración de demo incompleta o en producción: se detiene con un mensaje, nunca se abre sin sesión.
+function DemoConfigError({ message }: { message: string }) {
+  return (
+    <main className="mx-auto max-w-xl p-8">
+      <h1 className="title mb-4">Modo demo mal configurado</h1>
+      <p role="alert" className="notice">{message}</p>
+    </main>
+  );
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

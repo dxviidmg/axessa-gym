@@ -1,0 +1,14 @@
+{
+  "kind": "overdue",
+  "lines": [
+    {
+      "label": "Mensualidad de noviembre · Mensual",
+      "amount": "650.00",
+      "note": "Cobro fallido el 1 de noviembre"
+    }
+  ],
+  "total": "650.00",
+  "can_pay": true,
+  "reason": "Al pagar, tu acceso se activa de inmediato.",
+  "reconnection_deadline": null
+}

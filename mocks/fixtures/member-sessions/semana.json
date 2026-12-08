@@ -1,0 +1,66 @@
+{
+  "booking_enabled": true,
+  "booking_rules": "Reservas desde 7 días antes hasta 1 hora antes del inicio. Puedes cancelar hasta 2 horas antes.",
+  "sessions": [
+    {
+      "id": "serie-yoga-2026-11-30",
+      "activity": "Yoga",
+      "instructor": "Ana Torres",
+      "room": "Salón 1",
+      "start": "2026-11-30T07:00",
+      "end": "2026-11-30T08:00",
+      "capacity": 18,
+      "spots_left": 9,
+      "status": "scheduled",
+      "reserved": true,
+      "can_book": false,
+      "can_cancel": true,
+      "note": null
+    },
+    {
+      "id": "serie-spinning-2026-12-01",
+      "activity": "Spinning",
+      "instructor": "Luis Pérez",
+      "room": "Estudio de spinning",
+      "start": "2026-12-01T19:00",
+      "end": "2026-12-01T19:45",
+      "capacity": 15,
+      "spots_left": 4,
+      "status": "scheduled",
+      "reserved": false,
+      "can_book": true,
+      "can_cancel": false,
+      "note": null
+    },
+    {
+      "id": "serie-box-2026-12-05",
+      "activity": "Box",
+      "instructor": "Carla Ruiz",
+      "room": "Salón 1",
+      "start": "2026-12-05T10:00",
+      "end": "2026-12-05T11:00",
+      "capacity": 12,
+      "spots_left": 0,
+      "status": "scheduled",
+      "reserved": false,
+      "can_book": false,
+      "can_cancel": false,
+      "note": "No hay lista de espera. Si alguien cancela, se libera un lugar."
+    },
+    {
+      "id": "serie-spinning-2026-12-03",
+      "activity": "Spinning",
+      "instructor": "Luis Pérez",
+      "room": "Estudio de spinning",
+      "start": "2026-12-03T19:00",
+      "end": "2026-12-03T19:45",
+      "capacity": 15,
+      "spots_left": 15,
+      "status": "cancelled",
+      "reserved": false,
+      "can_book": false,
+      "can_cancel": false,
+      "note": "El gimnasio canceló esta clase."
+    }
+  ]
+}

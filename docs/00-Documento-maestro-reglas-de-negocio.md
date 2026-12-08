@@ -1,7 +1,7 @@
 # Documento maestro — Reglas de negocio y decisiones
 
 **Proyecto:** SaaS de gimnasios (app-gympartner + portal-gymadmin)
-**Versión:** 1.1 · 17 de noviembre de 2026 · **Estado:** aprobado por producto, con puntos ⚠️ pendientes de confirmar con el cliente
+**Versión:** 1.2 · 22 de noviembre de 2026 · **Estado:** aprobado por producto, con puntos ⚠️ pendientes de confirmar con el cliente
 
 > Este documento es la **fuente única de verdad** del negocio. Si otro documento (PLAN.md, DATABASE.md, Especificación backend, Requerimientos UI, MVP del portal) lo contradice, **manda este**. El detalle de qué cambia en cada documento está en `01-Registro-de-decisiones.md`.
 
@@ -82,7 +82,7 @@ Organización (tenant, cliente del SaaS)
 
 | Rol | Alcance | Puede |
 |---|---|---|
-| **Superadmin** | Toda la plataforma | Alta de organizaciones, dispositivos y gateways. Configurar Stripe (el modelo de conexión está pendiente, D-51). **Único que cambia el plazo forzoso, la penalización y la versión del contrato** una vez configurados. |
+| **Superadmin** | Toda la plataforma | Alta de organizaciones, dispositivos y gateways. Configurar Stripe (el modelo de conexión está pendiente, D-51). Ya no publica contratos: los publica el owner (D-57); sus facultades excepcionales están pendientes una vez configurados. |
 | **Owner** | Su organización | Precios y conceptos de cobro (incluida la **tarjeta perdida**), planes, cupos, reglas de cobro, promociones, rangos de descuento del manager, áreas de acceso y horarios, salones y actividades, personal. Configurar Stripe (pendiente, D-51). Configuración inicial del plazo forzoso y la penalización. |
 | **Manager** | Su sucursal | Operación, reportes y cobranza. Descuentos dentro del rango del owner, con motivo. Programar sesiones de clases. Rescindir con motivo. **No** modifica precios. |
 | **Recepción** | Su sucursal | Alta asistida, verificación de identidad, venta de planes y pases, asignación de tarjetas, cancelaciones en mostrador, reconexión, apertura remota y registro de entrada manual. |
@@ -92,7 +92,10 @@ Organización (tenant, cliente del SaaS)
 
 - **RN-01.** Crear y editar precios y conceptos de cobro es exclusivo del owner, incluido el monto de la tarjeta perdida.
 - **RN-02.** Toda acción sensible queda en la auditoría: apertura remota, entrada manual, descuentos, cancelaciones, rechazo de identidad, rescisión, reembolsos, cambios de precio, de reglas y de contrato.
-- **RN-03.** Los datos de una organización nunca son visibles para otra. El staff solo ve las sucursales que tiene asignadas.
+- **RN-03.** Los datos de una organización nunca son visibles para otra. **D-59:** cada persona de personal tiene un solo rol y una sola sucursal dentro de una organización; no puede trabajar en otras organizaciones. Solo el propietario administra personal. Límites por sucursal: 3 propietarios, 5 gerentes y 5 recepcionistas. Invitaciones por correo con vigencia de 3 días; en paquete único no se pregunta sucursal. No hay transferencia de propiedad. Horarios sin restricciones por ahora: `enforce_work_schedule=false` para todos, sin controles en frontend. Ver `11-Personal-invitaciones-y-accesos-v1.md` para separar asignación laboral de alcance administrativo y pendientes de integración.
+- **RN-83.** **Alta integrada de planes (v1.3, D-55, D-56).** Pasos: tipo de plan (nombre, mensualidad o pago único con su duración, plazo forzoso solo en mensualidad) → qué incluye (visitas ilimitadas o N por mes/por vigencia, invitados, cupo) → cuánto cuesta (precio, inscripción, mantenimiento; reconexión en mensualidad; días extra en pago único) → qué pasa si no paga o se va (solo mensualidad: gracia, anulación al suspender, aviso y forma de baja) → revisión como la ve el socio. Estados: borrador, en venta, ya no se ofrece. Todos los campos empiezan vacíos y tienen un botón ⓘ con su explicación. Un socio tiene un plan a la vez.
+- **RN-84.** *(nueva, 22 de noviembre de 2026)* **Días extra** (D-54). Solo en planes con política de **pago único** que lo permita. Se compran **solo cuando la vigencia ya terminó**, los días **corren desde el día del pago**, sin máximo y sin plazo límite para comprarlos. Es un pago único: si no se paga, no se extiende. El precio por día lo define cada plan.
+- **RN-82.** **Guía de configuración (v1.2, D-55).** Datos generales → plan con sus cobros y reglas → contrato/privacidad → pagos. Después configurar áreas, accesos controlados y planes permitidos, y personal. Lectores a cargo de Axessa. No exigir áreas antes del plan. El servidor confirma los requisitos y la activación; se conserva la posibilidad de omitir pagos con motivo sin habilitar cobro en línea. La transición técnica puede conservar claves separadas de reglas/conceptos, dirigidas al mismo flujo de planes.
 
 ---
 
@@ -122,10 +125,11 @@ Hay **dos canales con un mismo flujo**. El backend usa la misma máquina de esta
 
 - **RN-06.** El contrato **nace con la aceptación electrónica al pagar**. El servicio inicia en el momento del pago.
 - **RN-07.** La validación de identidad en mostrador es un **filtro interno de seguridad** para el acceso, no una condición del contrato.
-- **RN-08.** *(modificada en 1.1)* **Por defecto no hay reembolsos**, ni parciales ni totales. El owner puede definir ⚙️ **casos de reembolso**, y cada caso indica: qué conceptos se devuelven, con qué porcentaje cada uno, en qué plazo y quién lo autoriza. Un caso no definido no tiene reembolso.
+- **RN-08.** *(modificada en 1.1)* **Por defecto no hay reembolsos**, ni parciales ni totales. El owner puede definir ⚙️ **casos de reembolso**, y cada caso indica: qué conceptos se devuelven, con qué porcentaje cada uno, en qué plazo y quién lo autoriza. Un caso no definido no tiene reembolso. *(D-61)* El plazo se cuenta **desde el pago** del cobro, en días naturales o hábiles; recepción no autoriza reembolsos.
   - ⚠️ El anexo de Bellwort menciona dos casos: la **revocación** (RN-62) y un **cobro hecho después de una baja pedida a tiempo** (devolución en 15 días). El cliente debe definir los porcentajes.
 - **RN-09.** *(modificada en 1.1)* El periodo prorrateado va **del día del pago al día anterior al siguiente día 1**, siempre que la sucursal ya esté abierta. En preventa, inicia en la fecha de apertura. El cálculo lo hace el backend.
 - **RN-10.** Cada suscripción guarda la **versión del contrato y del anexo** aceptados (texto, plazo forzoso, penalización, aviso, renovación y casos de reembolso), junto con la fecha, la IP y el canal (`self` / `assisted`) y, si aplica, el staff que hizo el alta.
+- **RN-10 bis.** **Documentos por sucursal (D-57).** Aviso de privacidad (se acepta antes de capturar identificación y foto), contrato con anexo (se acepta en el checkout) y políticas opcionales. El owner prepara un borrador por documento, lo previsualiza y lo publica con motivo; cada publicación es una versión nueva e inmutable para contrataciones nuevas. Publicar un aviso de privacidad nuevo pide a los usuarios actuales volver a aceptarlo (correo; aceptación en línea o firma del usuario en recepción), y notificar no equivale a aceptar. Cada cambio de precio programado lleva su contrato publicado. Sin aviso y contrato vigentes la sucursal no se activa ni vende. Cada documento se carga en PDF (archivo exacto con su huella) o por secciones; el superadmin puede subir un PDF como asistencia, pero publica el owner tras confirmar el archivo (D-58).
 
 ### 3.3 Verificación de identidad
 
@@ -177,17 +181,17 @@ La **reconexión no es un estado**: es la transición `suspended → active` con
 
 ### 4.3 Cobros
 
-- **RN-17.** *(modificada en 1.1)* **Ventana de cobro mensual** ⚙️: del día 1 al día 5 en Bellwort. Reemplaza el `billing_day` único. El cargo se genera el día de inicio de la ventana y se reintenta según ⚙️ dentro de ella.
+- **RN-17.** **Calendario de cobro de la sucursal (v1.3, D-56).** Uno por sucursal para todas las mensualidades: lista de días de intento del 1 al 28. El primero es el **corte** (se genera el cargo; el alta entre cortes se prorratea hasta el día anterior al siguiente). Si un intento falla se reintenta en los siguientes días de la lista. Un cambio aplica desde el siguiente ciclo y pide motivo.
 - **RN-18.** La mensualidad se cobra por adelantado en la ventana. El primer periodo se prorratea (RN-09).
-- **RN-19.** *(modificada en 1.1)* ⚙️ **Gracia**: de 0 a 10 días contados desde la primera falla del periodo. Durante la gracia el socio conserva el acceso. No hay recargos.
-- **RN-20.** *(modificada en 1.1)* El **mantenimiento es opcional**: existe solo si el owner crea un concepto de tipo mantenimiento (RN-66). Ahí define el monto, la recurrencia (normalmente anual, en una sola exhibición) y el momento del primer cobro (al alta, N meses después o en una fecha fija). Si no se paga, el acceso se bloquea desde su vencimiento, sin gracia.
-- **RN-21.** *(modificada en 1.1)* **Suspensión por fallas de cobro:** al acumular **N fallas** ⚙️ (Bellwort: 3, según el anexo, cláusula CUARTA 3.4), la suscripción pasa a `suspended` y **no se generan más cargos**.
+- **RN-19.** **Gracia (v1.3, D-56).** De 0 a 10 días **después del último intento fallido**, por plan. Durante toda la ventana de intentos y la gracia el socio conserva el acceso. No hay recargos.
+- **RN-20.** **Mantenimiento por plan (v1.3, D-56).** Pregunta Sí/No en mensualidad y en pago único; $0 es válido y distinto de No. Primer cargo: mensualidad → primer corte después del alta + X meses; pago único → fecha de alta + X meses. Se repite cada N meses mientras el plan esté vigente; al vencer deja de generarse, sin borrar adeudos.
+- **RN-21.** **Suspensión (v1.3, D-56).** Se cuenta por intentos del mismo cargo: si falla el **último** día de intento del calendario, el socio se suspende al terminar su gracia. Ya no hay "número de fallas" configurable ni conteo por meses sin pagar (ningún gimnasio da meses de mora).
   - ⚠️ Falta que el cliente defina qué es una falla: (A) 3 intentos del mismo cargo dentro de la ventana del 1 al 5, o (B) 3 cargos fallidos en 3 meses distintos. El sistema soporta las dos ⚙️.
   - ⚠️ Falta definir si los cargos fallidos se **anulan** al suspender o se siguen debiendo.
-  - ⚠️ El anexo dice "baja definitiva". La decisión de producto es **suspensión con reconexión**; el cliente debe confirmarlo y, si aplica, ajustar el anexo.
+  - La reconexión es opcional por plan: solo mostrar periodo y precio si se habilita. Puede costar cero (D-55).
 - **RN-22.** Upgrade: aplica de inmediato con un cobro proporcional al ciclo. Downgrade: aplica desde el siguiente ciclo.
 - **RN-23.** Descuentos personales y promociones según PLAN.md §5: no se suman, y el descuento personal anula la promoción.
-- **RN-24.** Cambio de precio de un plan: el owner decide si aplica a los socios actuales (desde su siguiente cobro) o solo a las altas nuevas.
+- **RN-24.** **Plan bloqueado y cambio de precio (v1.3, D-56).** El plan se edita hasta que tiene su **primer socio inscrito** (aunque haya pagado $0); después sus condiciones no cambian: se duplica o se deja de ofrecer. **El precio sí puede cambiar con un cambio programado**: precio nuevo, fecha y alcance (solo ventas nuevas, o también socios actuales desde su siguiente cargo). Socios con plazo forzoso conservan su precio hasta cumplirlo. En pago único aplica solo a ventas nuevas. Se puede cancelar antes de aplicarse; aviso mínimo a socios por definir.
 
 ### 4.4 Conceptos de cobro *(nuevo en 1.1)*
 
@@ -199,7 +203,7 @@ La **reconexión no es un estado**: es la transición `suspended → active` con
 | Nombre | "Inscripción" |
 | Monto (IVA incluido) | $2,500 |
 | Recurrencia | Única / Mensual / Anual |
-| Momento del primer cobro | Al inscribirse / N meses después / fecha fija |
+| Primer mantenimiento | Siguiente corte tras pago de inscripción + X meses del plan |
 | Vigencia | 12 meses o año calendario (para la inscripción define la ventana de reconexión, RN-64) |
 | Planes a los que aplica | Mensual, 10 visitas… |
 | Activo | Sí / No |
@@ -208,9 +212,9 @@ Precios del anexo de Bellwort: **Mensual $2,800**, **10 días $1,000**, **Día e
 
 ### 4.5 Renovación, plazo forzoso, penalización y cancelación
 
-- **RN-61.** *(nueva)* ⚙️ **Renovación**: la suscripción puede ser **autorenovable** (se cobra cada periodo hasta la baja) o de **plazo fijo** (N meses y termina). ⚠️ El anexo indica fechas de inicio y término (cláusula SEGUNDA); el cliente debe confirmar la modalidad y cómo se continúa al terminar un plazo fijo.
-- **RN-25.** ⚙️ **Plazo forzoso** en meses (0 = sin plazo) y ⚙️ **penalización** por cancelación anticipada: porcentaje del periodo restante o monto fijo. Bellwort: sin plazo forzoso ni penalización (el anexo permite terminar en cualquier momento).
-- **RN-26.** El owner configura el plazo y la penalización **una sola vez**. Después, solo el **superadmin** puede cambiarlos. Cada cambio crea una **nueva versión de contrato** que aplica **solo a las suscripciones nuevas**.
+- **RN-61.** *(modificada, D-54: la política recurrente define si al cumplir el plazo forzoso sigue mes a mes o termina; sin plazo, cobra hasta la baja)* ⚙️ **Renovación**: la suscripción puede ser **autorenovable** (se cobra cada periodo hasta la baja) o de **plazo fijo** (N meses y termina). ⚠️ El anexo indica fechas de inicio y término (cláusula SEGUNDA); el cliente debe confirmar la modalidad y cómo se continúa al terminar un plazo fijo.
+- **RN-25.** *(modificada, D-54: el plazo es por política de cobro, no de la sucursal)* ⚙️ **Plazo forzoso** en meses (0 = sin plazo) y ⚙️ **penalización** por cancelación anticipada: porcentaje del periodo restante o monto fijo. Bellwort: sin plazo forzoso ni penalización (el anexo permite terminar en cualquier momento).
+- **RN-26.** **Plazo por plan (v1.2, D-55).** El owner configura plazo y penalización al crear el plan y puede corregirlos antes de su primera venta pagada. Desde entonces quedan protegidos con el resto de condiciones. Para cambiar se crea otro plan; no se aplica a socios actuales. Reemplaza la propuesta de una única configuración editable solo por superadmin.
 - **RN-27.** *(modificada en 1.1)* ⚙️ **Aviso anticipado de cancelación** en días. Bellwort: **10 días** (anexo, cláusula CUARTA 2).
 - **RN-28.** *(modificada en 1.1)* La cancelación **se puede iniciar en la web o en mostrador, y se finaliza en mostrador**.
   - ⚠️ **Conflicto con el anexo:** dice que, una vez habilitada la app, "toda comunicación deberá ser desde la misma". Debe resolverse con el cliente y con un abogado. Mientras tanto se programa con ⚙️ "requiere finalizar en mostrador: sí/no".
@@ -265,14 +269,14 @@ Precios del anexo de Bellwort: **Mensual $2,800**, **10 días $1,000**, **Día e
   - Vence lo que ocurra primero: se agotan las visitas o termina la vigencia.
   - Usa QR.
   - ⚠️ El cliente debe confirmar si este plan paga inscripción.
-- **RN-69.** **Extensión ("día extra")** ⚙️: concepto de tipo `extension` que suma **1 día de vigencia** al plan por visitas. Se puede comprar las veces que se necesite. Bellwort: $200. ⚠️ Pendiente si también suma una visita.
+- **RN-69.** **Días extra (v1.2, D-55):** solo pago único vencido, desde el pago, sin máximo, precio definido por plan. Amplían vigencia; NO agregan accesos del titular ni pases de invitado (RN-84).
 
 ### 5.3 Pases de invitado *(nuevo en 1.1)*
 
-- **RN-70.** ⚙️ **Pases de invitado por socio al mes.** Bellwort: **2**, no acumulables. Se renuevan cada mes calendario y se pueden asignar a la misma persona o a otra.
+- **RN-70.** **Invitados por plan (v1.2, D-55).** El owner elige si incluye pases, cantidad y periodo compatible: vigencia o ciclo mensual. Al reservar se exige plan vigente, cupo de invitado y al menos un acceso del titular si es limitado. La reserva atómica permanece válida aunque el titular después agote sus accesos, incluso mientras el invitado completa registro o validación. El QR se habilita solo tras registro, validación en recepción y autorización del servidor. Al entrar se valida el pase, no saldo positivo posterior del titular. Consumirlo no vuelve a descontar al titular. El pase puede vencer o revocarse por seguridad. Pendientes vencimiento de reserva y devolución de cupo.
   - El invitado **crea su cuenta y verifica su identidad en mostrador** (RN-11, RN-12).
   - El QR del invitado **se genera desde la cuenta del socio**: al abrir su código, el socio ve **su QR y el de su invitado**.
-  - El pase se consume con la primera entrada del invitado por el acceso principal y vale ese día.
+  - El pase se consume con la primera entrada del invitado por el acceso principal; no descuenta accesos al titular. La caducidad de la reserva la debe devolver el servidor.
   - Los invitados **no reservan clases**.
 
 ### 5.4 Huéspedes del hotel *(nuevo en 1.1)*
@@ -372,7 +376,7 @@ Este producto no está en el anexo de Bellwort; el owner lo activa si lo necesit
 
 ## 8. Clases y reservas *(nuevo en 1.1)*
 
-- **RN-75.** **Áreas de eventos (salones)** ⚙️: el owner crea salones ("Salón 1", "Salón 2") con **aforo máximo** y horario disponible.
+- **RN-75.** **Áreas de eventos (salones)** ⚙️: el owner crea salones con **aforo máximo obligatorio** y horario disponible. **D-64:** salones y actividades empiezan vacíos, sin registros de ejemplo ni valores precargados.
 - **RN-76.** **Actividades** ⚙️: se crean una vez y se reutilizan. Cada una tiene nombre ("Yoga"), **instructor**, duración, **cupo** (nunca mayor que el aforo del salón donde se programe) y los **planes que pueden reservarla**. Por defecto el owner puede permitir todos los planes.
 - **RN-77.** **Programación de sesiones**, desde el calendario semanal del salón:
   1. Se elige la actividad, el día y la hora.
@@ -380,10 +384,10 @@ Este producto no está en el anexo de Bellwort; el owner lo activa si lo necesit
   3. El sistema genera cada sesión concreta.
 
   Una sesión **no puede empalmarse** con otra en el mismo salón.
-- **RN-78.** **Editar o cancelar una sesión** pregunta: "¿Solo esta sesión o esta y las siguientes?". Si se cancela una sesión con reservas, se notifica a los reservados.
+- **RN-78.** **D-64:** estados comunes a todas las sucursales: **Programada, Cancelada y Concluida**, sin estados de retraso ni de posposición. El mecanismo automático de conclusión sigue propuesto, no confirmado. **Editar o cancelar una sesión** pregunta: "¿Solo esta sesión o esta y las siguientes?". Si se cancela una sesión con reservas, se notifica a los reservados.
 - **RN-79.** **Reservas:**
   - Solo pueden reservar los socios cuyo plan lo permita. Los invitados no reservan.
-  - Las reservas abren ⚙️ X días antes de la sesión y se pueden cancelar hasta su hora de inicio.
+  - **D-64:** cada sucursal configura tres tiempos para todas sus clases: anticipación de apertura, anticipación mínima para reservar y anticipación mínima para cancelar. No son valores globales ni por actividad. Sin valores precargados. Una cancelación permitida libera el lugar; otra persona puede reservarlo mientras la ventana siga abierta y cumpla los requisitos.
   - **No hay sanciones** por no presentarse ni **lista de espera**.
   - La reserva **no se liga al acceso** y no garantiza que la clase se imparta.
 
@@ -399,7 +403,7 @@ Este producto no está en el anexo de Bellwort; el owner lo activa si lo necesit
   - tipo de tarjeta (crédito o débito).
 - **RN-58.** La pantalla de **Cobranza** muestra: folio, socio, concepto, monto, comisión, neto, estado, referencia de Stripe, recibo y depósito.
 - **RN-59.** Los movimientos financieros nunca se borran.
-- **RN-60.** *(modificada en 1.1)* Los tipos de cargo salen de los conceptos (RN-66): `inscripcion`, `suscripcion`, `upgrade`, `mantenimiento`, `reconexion`, `extension`, `pase_invitado`, `pase_dia`, `penalizacion`, `tarjeta_perdida`.
+- **RN-60.** *(modificada en 1.1)* Los tipos de cargo salen de los conceptos (RN-66): `inscripcion`, `suscripcion`, `upgrade`, `mantenimiento`, `reconexion`, `extension`, `pase_invitado`, `pase_dia`, `penalizacion`, `tarjeta_perdida`. *(D-61)* El **pase de día** es un plan de pago único (1 día, 1 visita), no un cobro suelto; **no existe el pase de invitado pagado** (los invitados vienen incluidos en el plan).
 - **RN-80.** *(nueva)* El socio **tiene derecho a su CFDI** al pagar o dentro del mes fiscal en curso (anexo, cláusula TERCERA 4). Mientras la integración automática sea deuda técnica, debe existir un proceso, aunque sea manual (por ejemplo, el portal N-Fact del hotel con el folio interno). Lo no facturado entra en la factura global.
 
 ---
@@ -445,7 +449,7 @@ Este producto no está en el anexo de Bellwort; el owner lo activa si lo necesit
 - **Owner:**
   - planes y cupos;
   - **conceptos de cobro**;
-  - **reglas de cobro** (ventana, gracia, N fallas, reconexión, renovación, plazo, penalización, aviso, reembolsos, pases de invitado);
+  - **políticas de cobro** por plan (ventana, gracia, N fallas, reconexión, plazo forzoso y penalización, aviso, vigencia y días extra; RN-83, RN-84), reembolsos y pases de invitado por plan;
   - **áreas de acceso**, horarios y cierres;
   - **salones y actividades**;
   - tarjetas;
@@ -495,3 +499,7 @@ Sin pregunta enviada: si el día extra suma una visita y si un rescindido puede 
 ### Deuda técnica
 
 - Integración automática de CFDI (N-Fact u otro proveedor). Ver `preguntas a cliente de facturacion.md`.
+
+## Aclaración D-64: consola y sucursal en borrador
+
+El superadmin asiste a sucursales autorizadas desde `console.`, conservando los permisos de D-58. En borrador se impiden acciones de GymPartner (inscripción, compra, reserva y acceso); el staff autorizado puede preparar y editar la configuración de la sucursal. No supone bloquear todo el portal administrativo. Detalle y pendientes en [13](13-Clases-reservas-y-sucursales-v1.md).

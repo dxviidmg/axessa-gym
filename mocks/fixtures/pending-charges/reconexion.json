@@ -1,0 +1,14 @@
+{
+  "kind": "reconnection",
+  "lines": [
+    {
+      "label": "Reconexión (monto de ejemplo)",
+      "amount": "300.00",
+      "note": "No se cobra inscripción"
+    }
+  ],
+  "total": "300.00",
+  "can_pay": true,
+  "reason": "Al pagar, tu membresía vuelve a estar activa y tu acceso se habilita de inmediato.",
+  "reconnection_deadline": "2026-12-31"
+}

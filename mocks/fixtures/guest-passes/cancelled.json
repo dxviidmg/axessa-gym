@@ -1,0 +1,15 @@
+{
+  "can_invite": false,
+  "reason": "Ya usaste tus accesos. Tu invitación reservada se conserva hasta su vencimiento.",
+  "host_accesses_remaining": 0,
+  "remaining_invitations": 0,
+  "passes": [
+    {
+      "id": 1,
+      "name": "Invitado de ejemplo",
+      "state": "cancelled",
+      "expires_at": null,
+      "qr_allowed": false
+    }
+  ]
+}

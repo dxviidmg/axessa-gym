@@ -11,6 +11,19 @@ Documentos de negocio, decisiones y backlogs de Axessa Gym. El código vive en l
 | [05 · Backlog portal-gymadmin](05-Backlog-portal-gymadmin.md) | Historias ADM-xxx del portal del personal y su avance. | Front |
 | [06 · Contexto para backend v1.1](06-Contexto-backend-v1.1.md) | Explicación detallada de las reglas para implementarlas en Django. | Back |
 | [07 · Backlog backend](07-Backlog-backend.md) | Historias BE-xxx, ligadas a las pantallas del front. Reemplaza a `axessa_gym/TASKS.md`. | Back |
+| [08 · Flujo contract-first](08-Flujo-contract-first.md) | Cómo diseñar endpoints desde las pantallas con mocks, contrato y pruebas. | Front, back |
+| [09 · Planes, cobros e invitados v1.2](09-Planes-cobros-e-invitados-v1.2.md) | Decisiones confirmadas, UX, contratos y pendientes de esta entrega. | Producto, front, back |
+| [10 · Contrato, privacidad y políticas](10-Contrato-privacidad-y-politicas-v1.md) | Documentos legales por sucursal, PDF, versiones y aceptaciones. | Producto, front, back |
+| [11 · Personal e invitaciones](11-Personal-invitaciones-y-accesos-v1.md) | Roles, asignación única, límites, invitaciones y estado de implementación. | Producto, front, back |
+| [12 · Navegación: sucursal y cadena](12-Navegacion-sucursal-y-cadena-v1.md) | Navegación aprobada D-60; ajustes de asistencia y borrador D-64 pendientes. | Producto, front |
+| [13 · Clases, reservas y sucursales](13-Clases-reservas-y-sucursales-v1.md) | Decisiones D-64: asistencia, borrador, estados y tiempos por sucursal. Front con mocks; backend pendiente. | Producto, front, back |
+| [14 · Modo demo local sin Clerk](14-Modo-demo-local-sin-Clerk-v1.md) | Revisar perfiles con sesión y API simuladas, aislado del backend real. Etapas 1 y 2 implementadas (`npm run dev:demo`): portal, consola y GymPartner en `app.localhost`. | Front, QA |
+| [15 · Revisión de acciones y filtros duplicados](15-Revision-acciones-y-filtros-duplicados-v1.md) | Hallazgos, referencias ScreensDesign y simplificación del portal. Implementado en el front (§8 y §11); abiertos los puntos de producto/backend. | Producto, front, QA |
+| [16 · Tema, paleta y personalización del portal](16-Tema-paleta-y-personalizacion-del-portal-v1.md) | Colores de marca, estados fijos y controles legibles. Implementado en el front (§10); endpoint de marca pendiente en el backend. | Producto, diseño, front, QA |
+| [17 · Jerarquía de controles y catálogo](17-Jerarquia-de-controles-y-catalogo-v1.md) | Qué es botón, campo, pestaña, filtro o estado; jerarquía de botones y catálogo vivo en `/admin/componentes`. Implementado en el front. | Diseño, front, QA |
+| [18 · Revisión UI/UX de GymPartner](18-Revision-UI-UX-GymPartner-Bellwort-v1.md) | Documentos antes de aceptar, cobros con fecha, reintentar pago, etiquetas y causas de bloqueo. Implementado en el front (§8). Decisiones en §9: sin horario por plan, invitados bloqueados mientras el titular no tenga acceso, y pagar o cambiar tarjeta detrás de bandera. | Producto, diseño, front |
+| [19 · Primera visita: validación de identidad](19-Primera-visita-validacion-de-identidad-v1.md) | Confirmar datos, INE y fotografía en mostrador con guías de captura y revisión final. Implementado en el front; corregir datos es una propuesta de contrato. | Producto, front, backend |
+| [API · Contrato OpenAPI](api/openapi.yaml) | El contrato de la API: rutas, esquemas, ejemplos y estado de cada endpoint. | Front, back |
 
 ## Convenciones
 

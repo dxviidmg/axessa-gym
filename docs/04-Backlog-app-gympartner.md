@@ -1,5 +1,6 @@
 # Backlog — app-gympartner (socios, invitados, visitantes)
 
+> Actualización v1.2 (D-55): [Planes, cobros e invitados](09-Planes-cobros-e-invitados-v1.2.md). Prevalece sobre las propuestas previas de cambiar planes vendidos, mes calendario obligatorio, pérdida del invitado por saldo del titular o suspensión antes de agotar gracia. Frontend y mocks disponibles; endpoints nuevos siguen propuestos.
 **Base:** `00-Documento-maestro-reglas-de-negocio.md` v1.1 · **Fecha:** 17 de noviembre de 2026
 **Código:** `axessa-gym/app/gimnasios/*`, `app/sign-in/*`
 
@@ -127,3 +128,7 @@ Reglas transversales (de `CLAUDE.md`):
 3. **E4** (cancelación) y **E5** (invitados).
 4. **E6** (clases).
 5. **E7**.
+
+**Estado front (29 de noviembre de 2026):** APP-303 (actualizar tarjeta) y APP-304 (pagar saldo y reconexión) tienen pantallas, contrato propuesto y mocks. Se publican cuando se active la bandera `NEXT_PUBLIC_GP_PAYMENT_RECOVERY` (docs/18 §9). Falta la verificación bancaria en `requires_action` (APP-303) y el historial de cargos (APP-302).
+
+**Estado front (29 de noviembre de 2026):** APP-601 a 603 (agenda de 7 días, reservar, cancelar y mis reservas) tienen pantalla, contrato propuesto y mocks. Se publican con la bandera `NEXT_PUBLIC_GP_CLASS_BOOKING` (docs/18 §14). APP-604 queda pendiente.

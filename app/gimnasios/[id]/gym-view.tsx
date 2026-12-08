@@ -3,24 +3,27 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useAuth } from "@clerk/nextjs";
+import { useAppSession } from "../../session-context";
 
 import Access from "../access";
-import { type Gym, useApi } from "../use-api";
-import EnrollForm from "./enroll-form";
+import { type Gym, homeGym, useApi } from "../use-api";
+import EnrollForm, { clearEnrollDraft } from "./enroll-form";
 
 export default function GymView() {
   const { id } = useParams<{ id: string }>();
-  const { isLoaded, isSignedIn } = useAuth();
+  const { ready } = useAppSession();
   const api = useApi();
   const router = useRouter();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id");
   const cardResult = searchParams.get("card");
-  const [validationNotice, setValidationNotice] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [paymentProblem, setPaymentProblem] = useState(false);
   const [gym, setGym] = useState<Gym | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Si este es el único gimnasio posible del socio no se ofrece «Volver a gimnasios»: no hay
+  // otro que elegir. Mientras se consulta, tampoco se muestra (evita que aparezca y desaparezca).
+  const [home, setHome] = useState<number | null | undefined>(undefined);
 
   const load = useCallback(async () => {
     try {
@@ -38,7 +41,18 @@ export default function GymView() {
   }, [api, id]);
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
+    if (!ready) return;
+    let active = true;
+    api("/api/gyms/")
+      .then(({ res, body }) => active && setHome(res.ok && Array.isArray(body) ? homeGym(body as Gym[]) : null))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [ready, api]);
+
+  useEffect(() => {
+    if (!ready) return;
     if (cardResult === "success" && sessionId) {
       // Regreso de Stripe: cobra y crea la membresia.
       (async () => {
@@ -47,15 +61,16 @@ export default function GymView() {
           body: JSON.stringify({ session_id: sessionId }),
         });
         if (res.ok) {
+          clearEnrollDraft(Number(id));
           setGym(body);
           if (body.membership?.verification_status === "pending") {
-            setValidationNotice(true);
-            setNotice(
-              "Tu pago se recibió. Falta completar tu validación en mostrador. Lleva tu INE, pasaporte u otra identificación oficial; el personal revisará tus datos y tomará tu fotografía antes de habilitar el acceso.",
-            );
+            // Solo confirma el pago: los pasos de la validación los muestra la tarjeta de acceso,
+            // para no repetir el mismo aviso dos veces en la pantalla.
+            setNotice("Pago recibido. Tu membresía quedó creada; solo falta tu validación en mostrador.");
           }
         } else {
           setNotice(body?.detail ?? "No pudimos completar el pago. No se creó tu membresía.");
+          setPaymentProblem(true);
           await load();
         }
         router.replace(`/gimnasios/${id}`);
@@ -63,20 +78,23 @@ export default function GymView() {
       return;
     }
     if (cardResult === "cancel") {
-      setNotice("No guardaste tu tarjeta, así que no se creó tu membresía.");
+      setNotice("Cancelaste el pago, así que no se creó tu membresía. Tus datos siguen aquí.");
+      setPaymentProblem(true);
       router.replace(`/gimnasios/${id}`);
     }
     void load();
-  }, [isLoaded, isSignedIn, load, api, id, cardResult, sessionId, router]);
+  }, [ready, load, api, id, cardResult, sessionId, router]);
 
   return (
     <>
-      <Link
-        href="/gimnasios"
-        className="mb-[15px] inline-block min-h-12 py-[11px] font-bold underline"
-      >
-        Volver a gimnasios
-      </Link>
+      {home !== undefined && home !== Number(id) && (
+        <Link
+          href="/gimnasios"
+          className="mb-[15px] inline-block min-h-12 py-[11px] font-bold underline"
+        >
+          Volver a gimnasios
+        </Link>
+      )}
 
       {error && <p role="status">{error}</p>}
       {!error && !gym && <p className="text-neutral-400">Cargando…</p>}
@@ -89,22 +107,25 @@ export default function GymView() {
           {notice && (
             <p
               role="status"
-              className={validationNotice ? "validation-required rounded-2xl p-5 mb-6" : "notice mb-6"}
+              className="notice mb-6"
             >
               {notice}
             </p>
           )}
-          {gym.membership ? (
+          {gym.setup_state === "draft" ? (
+            <p role="status" className="notice mb-6">
+              Este gimnasio se está preparando. Todavía no puedes inscribirte, comprar, reservar ni entrar. Vuelve pronto.
+            </p>
+          ) : gym.membership ? (
             <Access gymId={gym.id} />
           ) : (
             <>
-              <p
-                role="status"
-                className="notice mb-6"
-              >
-                No tienes membresía en este gimnasio. Crea una para entrar.
-              </p>
-              <EnrollForm gym={gym} onDone={load} />
+              {!paymentProblem && (
+                <p role="status" className="notice mb-6">
+                  No tienes membresía en este gimnasio. Elige un plan para inscribirte.
+                </p>
+              )}
+              <EnrollForm gym={gym} onDone={load} paymentProblem={paymentProblem} />
             </>
           )}
         </>

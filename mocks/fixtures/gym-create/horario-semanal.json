@@ -1,0 +1,60 @@
+{
+  "name": "Sucursal de ejemplo",
+  "phone": "3312345678",
+  "address": {
+    "street": "Av. Ejemplo",
+    "number": "120",
+    "neighborhood": "Centro",
+    "postal_code": "44100",
+    "city": "Guadalajara",
+    "state": "Jalisco"
+  },
+  "timezone": "America/Mexico_City",
+  "schedule": {
+    "open_24h": false,
+    "days": [
+      {
+        "weekday": 1,
+        "closed": false,
+        "opens": "06:00",
+        "closes": "22:00"
+      },
+      {
+        "weekday": 2,
+        "closed": false,
+        "opens": "06:00",
+        "closes": "22:00"
+      },
+      {
+        "weekday": 3,
+        "closed": false,
+        "opens": "06:00",
+        "closes": "22:00"
+      },
+      {
+        "weekday": 4,
+        "closed": false,
+        "opens": "06:00",
+        "closes": "22:00"
+      },
+      {
+        "weekday": 5,
+        "closed": false,
+        "opens": "06:00",
+        "closes": "22:00"
+      },
+      {
+        "weekday": 6,
+        "closed": false,
+        "opens": "06:00",
+        "closes": "22:00"
+      },
+      {
+        "weekday": 7,
+        "closed": true,
+        "opens": null,
+        "closes": null
+      }
+    ]
+  }
+}

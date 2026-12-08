@@ -1,0 +1,3861 @@
+openapi: 3.1.0
+info:
+  title: Axessa Gym API
+  version: 0.1.0
+  description: |
+    Contrato de la API que consumen app-gympartner y portal-gymadmin.
+    Se diseña desde el front (contract-first): cada endpoint nace de los JSON de ejemplo
+    en `mocks/fixtures/` y se documenta aquí antes de implementarse en Django.
+    Flujo completo en `docs/08-Flujo-contract-first.md`.
+
+    Cada operación indica en `x-historias` las historias que la piden (BE-xxx, ADM-xxx, APP-xxx)
+    y en `x-estado` si ya existe en el backend:
+    - `existe`: implementada; el front ya la consume.
+    - `cambiar`: existe, pero el contrato agrega o cambia campos.
+    - `propuesta`: diseñada desde el front; falta implementarla.
+servers:
+  - url: http://localhost:8000
+    description: Backend Django local
+security:
+  - clerk: []
+paths:
+  /api/staff/gyms/{gymId}/member-payment-statuses/:
+    get:
+      operationId: getMemberPaymentStatuses
+      summary: Estado de pago por socio, sin importes ni movimientos financieros
+      description: Consulta para owner, gerente y recepción de la sucursal asignada. El estado no concede ni deniega acceso; la gracia se aplica por separado en backend.
+      x-historias: [ADM-001]
+      x-estado: propuesta
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: Estados de pago
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MemberPaymentStatus'}
+        '403':
+          description: Sin permiso para consultar esta sucursal
+  /api/me/:
+    get:
+      operationId: getMe
+      summary: Usuario autenticado, su rol de staff y el paquete de su organización
+      description: |
+        `staff` solo existe si la cuenta es del personal de un gimnasio.
+        `tenant` solo existe para el staff de una organización y lo calcula el servidor
+        a partir del paquete contratado y de las sucursales asignadas. El front nunca lo envía.
+        Si el servidor aún no puede calcularlo, omite `tenant` (el front no infiere el modo).
+      x-historias:
+        - BE-002
+        - BE-102
+      x-estado: cambiar
+      x-cambio: Agregar `tenant`. `id`, `first_name`, `last_name`, `email` y `staff` ya existen.
+      responses:
+        "200":
+          description: Usuario autenticado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+              examples:
+                owner-multi:
+                  summary: Owner con paquete de varias sucursales
+                  externalValue: ../../mocks/fixtures/me/owner-multi.json
+                owner-single-con-gym:
+                  summary: Owner con paquete de un gym y su gym creado
+                  externalValue: ../../mocks/fixtures/me/owner-single-con-gym.json
+                owner-single-sin-gym:
+                  summary: Owner con paquete de un gym, aún sin crear
+                  externalValue: ../../mocks/fixtures/me/owner-single-sin-gym.json
+                recepcion:
+                  summary: Recepción asignada a una sucursal (sin tenant)
+                  externalValue: ../../mocks/fixtures/me/recepcion.json
+                socio:
+                  summary: Socio, sin staff
+                  externalValue: ../../mocks/fixtures/me/socio.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "500":
+          $ref: "#/components/responses/ErrorServidor"
+  /api/staff/gyms/:
+    get:
+      operationId: listStaffGyms
+      summary: Sucursales que el staff puede administrar, con conteos
+      x-historias:
+        - ADM-001
+        - BE-104
+      x-estado: existe
+      responses:
+        "200":
+          description: Sucursales autorizadas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StaffGym"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "500":
+          $ref: "#/components/responses/ErrorServidor"
+    post:
+      operationId: createStaffGym
+      summary: Crear una sucursal (nace en borrador)
+      description: |
+        Solo owner. La organización se resuelve en servidor con la asignación del owner; el
+        front no envía tenant. El servidor valida el límite del paquete (también ante
+        peticiones simultáneas) y responde 409 `GYM_LIMIT_REACHED` si ya no hay lugar.
+        Enviar `Idempotency-Key`: repetir la petición con la misma llave no crea otra sucursal.
+        La sucursal queda en `draft` y su guía de configuración empieza en blanco (D-52, D-53).
+      x-historias:
+        - BE-103
+      x-estado: propuesta
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GymCreate"
+            examples:
+              horario-semanal:
+                externalValue: ../../mocks/fixtures/gym-create/horario-semanal.json
+              abierto-24h:
+                externalValue: ../../mocks/fixtures/gym-create/abierto-24h.json
+      responses:
+        "201":
+          description: Sucursal creada en borrador
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffGym"
+        "400":
+          description: Errores de validación por campo (`VALIDATION_ERROR`, con `detail.fields`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          description: El paquete ya no permite más sucursales (`GYM_LIMIT_REACHED`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/gyms/{gym_id}/setup/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    get:
+      operationId: getGymSetup
+      summary: Guía de configuración inicial de una sucursal
+      description: |
+        El servidor calcula el estado de cada paso a partir de los datos guardados; el front
+        no deduce qué falta. Los pasos obligatorios (`required`) deben estar en `complete`
+        para activar. `payments` es obligatorio pero se puede omitir (`skippable`): sus llaves
+        se cargan desde el backend de Django y el owner solo vuelve a consultar este endpoint.
+      x-historias:
+        - BE-104
+        - ADM-301
+        - ADM-303
+        - ADM-306
+      x-estado: propuesta
+      responses:
+        "200":
+          description: Estado de la configuración
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GymSetup"
+              examples:
+                recien-creada:
+                  summary: Recién creada, solo datos generales
+                  externalValue: ../../mocks/fixtures/gym-setup/recien-creada.json
+                a-medias:
+                  summary: Avance parcial, con un paso por revisar
+                  externalValue: ../../mocks/fixtures/gym-setup/a-medias.json
+                lista-sin-pagos:
+                  summary: Obligatorios completos y pagos sin configurar
+                  externalValue: ../../mocks/fixtures/gym-setup/lista-sin-pagos.json
+                activa:
+                  summary: Sucursal activa
+                  externalValue: ../../mocks/fixtures/gym-setup/activa.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+  /api/staff/gyms/{gym_id}/setup/{step}/skip/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+      - name: step
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/SetupStepKey"
+    post:
+      operationId: skipGymSetupStep
+      summary: Omitir un paso que lo permite (por ahora solo `payments`)
+      description: Solo owner. Requiere motivo y queda en auditoría.
+      x-historias:
+        - BE-104
+      x-estado: propuesta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+      responses:
+        "200":
+          description: Paso omitido; devuelve el estado actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GymSetup"
+        "409":
+          description: El paso no se puede omitir (`STEP_NOT_SKIPPABLE`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/gyms/{gym_id}/activate/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    post:
+      operationId: activateGym
+      summary: Activar la sucursal (pasa de borrador a activa)
+      description: |
+        Solo owner. El servidor vuelve a comprobar los pasos obligatorios; si falta alguno
+        responde 409 `SETUP_INCOMPLETE` con los pasos pendientes en `detail.pending_steps`.
+        Es idempotente: activar una sucursal ya activa devuelve 200 con el mismo estado.
+      x-historias:
+        - BE-104
+      x-estado: propuesta
+      responses:
+        "200":
+          description: Sucursal activa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GymSetup"
+        "409":
+          description: Faltan pasos obligatorios (`SETUP_INCOMPLETE`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                incompleta:
+                  externalValue: ../../mocks/fixtures/errors/setup-incompleto.json
+  /api/staff/gyms/{gym_id}/billing-policies/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    get:
+      operationId: listBillingPolicies
+      deprecated: true
+      summary: Políticas de cobro de la sucursal
+      description: |
+        Catálogo de políticas con nombre (D-54). Cada plan usa una. Empieza vacío: sin
+        plantillas ni valores precargados (D-53). Owner edita; manager solo consulta.
+      x-historias:
+        - BE-303
+        - ADM-303
+      x-estado: propuesta
+      responses:
+        "200":
+          description: Políticas vigentes (última versión de cada una)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BillingPolicy"
+              examples:
+                vacio:
+                  externalValue: ../../mocks/fixtures/billing-policies/vacio.json
+                con-politicas:
+                  externalValue: ../../mocks/fixtures/billing-policies/con-politicas.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    post:
+      operationId: createBillingPolicy
+      deprecated: true
+      summary: Crear una política de cobro (solo owner)
+      description: |
+        `kind` decide qué bloque se envía: `recurring` con `recurring` y `one_time: null`, o
+        `one_time` con `one_time` y `recurring: null`. Si no coincide, 400 `VALIDATION_ERROR`.
+      x-historias:
+        - BE-303
+        - ADM-303
+      x-estado: propuesta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BillingPolicyInput"
+      responses:
+        "201":
+          description: Política creada (versión 1)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingPolicy"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`, con `detail.fields`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+  /api/staff/gyms/{gym_id}/billing-policies/{policy_id}/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    put:
+      operationId: updateBillingPolicy
+      deprecated: true
+      summary: Guardar una nueva versión de la política (solo owner)
+      description: |
+        Crea la versión N+1. Las suscripciones existentes conservan la versión con la que se
+        inscribieron; la nueva aplica solo a altas nuevas (D-54, RN-83). `kind` no cambia
+        (409 `POLICY_KIND_IMMUTABLE`). `reason` es obligatorio y va a auditoría.
+      x-historias:
+        - BE-303
+        - ADM-303
+      x-estado: propuesta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/BillingPolicyInput"
+                - type: object
+                  required:
+                    - reason
+                  properties:
+                    reason:
+                      type: string
+                      minLength: 1
+      responses:
+        "200":
+          description: Nueva versión guardada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingPolicy"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          description: Se intentó cambiar el tipo de cobro (`POLICY_KIND_IMMUTABLE`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/gyms/{gymId}/plans/:
+    get:
+      operationId: listPlans
+      summary: Planes de la sucursal
+      x-historias:
+        - ADM-301
+        - APP-INVITADOS
+      x-estado: propuesta
+      parameters: &a1
+        - &a2
+          name: gymId
+          in: path
+          required: true
+          schema: &a3
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Plan"
+        "400":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createPlan
+      summary: Crear plan con snapshot de cobros
+      x-historias:
+        - ADM-301
+        - APP-INVITADOS
+      x-estado: propuesta
+      parameters: *a1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanInput"
+      responses:
+        "200":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+        "400":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/gyms/{gymId}/plans/{planId}/:
+    put:
+      operationId: updatePlan
+      summary: Editar solo si no tiene socios inscritos; 409 si ya tiene
+      x-historias:
+        - ADM-301
+        - APP-INVITADOS
+      x-estado: propuesta
+      parameters:
+        - *a2
+        - name: planId
+          in: path
+          required: true
+          schema: *a3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanInput"
+      responses:
+        "200":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+        "400":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/gyms/{gymId}/plans/{planId}/offering/:
+    patch:
+      operationId: setPlanOffering
+      summary: Poner en venta o dejar de ofrecer, sin cambiar derechos existentes
+      x-historias:
+        - ADM-301
+        - APP-INVITADOS
+      x-estado: propuesta
+      parameters:
+        - *a2
+        - name: planId
+          in: path
+          required: true
+          schema: *a3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - on_sale
+                    - retired
+                  description: Poner en venta un borrador o dejar de ofrecer. Un plan retirado no vuelve a venta (pendiente de confirmar).
+      responses:
+        "200":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+        "400":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/gyms/{gymId}/plans/{planId}/price-changes/:
+    post:
+      operationId: schedulePriceChange
+      summary: Programar un cambio de precio del plan (D-56)
+      description: |
+        Funciona aunque el plan esté bloqueado: solo cambia el precio. Un cambio programado a
+        la vez (409 `PRICE_CHANGE_EXISTS`). La fecha debe respetar el aviso mínimo a socios
+        (400 `PRICE_CHANGE_TOO_SOON`, días por definir). En pago único solo aplica a ventas nuevas.
+      x-historias:
+        - ADM-301
+        - BE-302
+      x-estado: propuesta
+      parameters:
+        - *a2
+        - name: planId
+          in: path
+          required: true
+          schema: *a3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PriceChangeInput"
+      responses:
+        "201":
+          description: Cambio programado, con su impacto calculado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+        "400":
+          description: Datos inválidos o fecha antes del aviso mínimo (`PRICE_CHANGE_TOO_SOON`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          description: Ya hay un cambio programado (`PRICE_CHANGE_EXISTS`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/gyms/{gymId}/plans/{planId}/price-changes/{changeId}/:
+    delete:
+      operationId: cancelPriceChange
+      summary: Cancelar un cambio de precio que aún no se aplica
+      x-historias:
+        - ADM-301
+        - BE-302
+      x-estado: propuesta
+      parameters:
+        - *a2
+        - name: planId
+          in: path
+          required: true
+          schema: *a3
+        - name: changeId
+          in: path
+          required: true
+          schema: *a3
+      responses:
+        "200":
+          description: Plan sin cambio programado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          description: Ya se aplicó (`PRICE_CHANGE_APPLIED`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/gyms/{gymId}/billing-calendar/:
+    get:
+      operationId: getBillingCalendar
+      summary: Calendario de cobro de la sucursal (D-56)
+      x-historias:
+        - ADM-303
+        - BE-303
+      x-estado: propuesta
+      parameters:
+        - *a2
+      responses:
+        "200":
+          description: Calendario (vacío si aún no se configura)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingCalendar"
+              examples:
+                vacio:
+                  externalValue: ../../mocks/fixtures/billing-calendar/vacio.json
+                configurado:
+                  externalValue: ../../mocks/fixtures/billing-calendar/configurado.json
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+    put:
+      operationId: saveBillingCalendar
+      summary: Guardar el calendario de cobro (solo owner); aplica desde el siguiente ciclo
+      x-historias:
+        - ADM-303
+        - BE-303
+      x-estado: propuesta
+      parameters:
+        - *a2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BillingCalendarInput"
+      responses:
+        "200":
+          description: Calendario guardado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingCalendar"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+  /api/staff/gyms/{gymId}/class-settings/:
+    get:
+      operationId: getClassSettings
+      summary: Tiempos de reserva de clases de la sucursal (D-64)
+      description: |
+        Iguales para todas las clases de la sucursal; no se capturan por actividad ni por sesión.
+        Sin valores precargados: mientras falte alguno, los socios no pueden reservar.
+      x-historias:
+        - ADM-406
+        - BE-705
+      x-estado: propuesta
+      parameters:
+        - *a2
+      responses:
+        "200":
+          description: Tiempos (vacíos si aún no se configuran)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassSettings"
+              examples:
+                vacio:
+                  externalValue: ../../mocks/fixtures/class-settings/vacio.json
+                configurado:
+                  externalValue: ../../mocks/fixtures/class-settings/configurado.json
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+    put:
+      operationId: saveClassSettings
+      summary: Guardar los tiempos de reserva (solo owner); aplica a reservas nuevas
+      x-historias:
+        - ADM-406
+        - BE-705
+      x-estado: propuesta
+      parameters:
+        - *a2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClassSettingsInput"
+      responses:
+        "200":
+          description: Tiempos guardados
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassSettings"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+  /api/staff/gyms/{gymId}/legal-documents/:
+    get:
+      operationId: listLegalDocuments
+      summary: Aviso de privacidad, contrato con anexo y políticas de la sucursal (D-57)
+      description: |
+        Siempre incluye un documento `privacy` y uno `contract` (aunque no tengan versión).
+        Las políticas (`policy`) las agrega el owner. Axessa no redacta ni revisa el contenido:
+        lo entrega el gimnasio y lo publica el owner.
+      x-historias:
+        - ADM-311
+        - BE-306
+      x-estado: propuesta
+      parameters:
+        - name: gymId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Documentos con versión vigente, borrador e historial
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LegalDocument"
+              examples:
+                vacio:
+                  externalValue: ../../mocks/fixtures/legal-documents/vacio.json
+                vigentes:
+                  externalValue: ../../mocks/fixtures/legal-documents/vigentes.json
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+    post:
+      operationId: createPolicyDocument
+      summary: Agregar una política o reglamento
+      description: |
+        Owner, o superadmin como asistencia (en ese caso sube enseguida el PDF con
+        `draft/file/` y el borrador queda `assisted`). Cada política se carga en PDF o por
+        secciones, igual que el contrato y el aviso (D-58).
+      x-historias:
+        - ADM-311
+      x-estado: propuesta
+      parameters:
+        - name: gymId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - title
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+      responses:
+        "201":
+          description: Política creada, sin versiones
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalDocument"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+  /api/staff/gyms/{gymId}/legal-documents/{docId}/draft/:
+    put:
+      operationId: saveLegalDraft
+      summary: Guardar el borrador (uno por documento; se crea si no existe)
+      x-historias:
+        - ADM-311
+      x-estado: propuesta
+      parameters:
+        - name: gymId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegalDraftInput"
+      responses:
+        "200":
+          description: Documento actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalDocument"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+    delete:
+      operationId: discardLegalDraft
+      summary: Descartar el borrador
+      x-historias:
+        - ADM-311
+      x-estado: propuesta
+      parameters:
+        - name: gymId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Documento actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalDocument"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+  /api/staff/gyms/{gymId}/legal-documents/{docId}/draft/file/:
+    post:
+      operationId: uploadLegalDraftFile
+      summary: Subir el PDF del borrador (owner; superadmin como asistencia)
+      description: |
+        `multipart/form-data` con `file` (PDF, máximo 10 MB). Crea el borrador si no existe o
+        reemplaza su archivo y lo deja en formato `pdf`. El servidor valida que sea PDF, calcula
+        el `sha256`, cuenta páginas y detecta si tiene texto (un escaneo no lo tiene).
+        Si lo sube el superadmin, el borrador queda `assisted: true`: es una propuesta y solo
+        el owner publica, confirmando que el archivo corresponde al documento (D-58).
+      x-historias:
+        - ADM-311
+        - BE-306
+      x-estado: propuesta
+      parameters:
+        - name: gymId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Borrador con su archivo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalDocument"
+        "400":
+          description: No es PDF o pesa más de 10 MB (`INVALID_FILE`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+  /api/staff/gyms/{gymId}/legal-documents/{docId}/files/{fileId}/:
+    get:
+      operationId: getLegalFile
+      summary: Descargar un PDF de un borrador o una versión (con token, sin URL pública)
+      x-historias:
+        - ADM-311
+      x-estado: propuesta
+      parameters:
+        - name: gymId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: El archivo exacto, con el mismo sha256 registrado
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+  /api/staff/gyms/{gymId}/legal-documents/{docId}/publish/:
+    post:
+      operationId: publishLegalDraft
+      summary: Publicar el borrador como versión nueva (solo owner, con motivo)
+      description: |
+        Crea la versión N+1, que aplica a contrataciones nuevas; no cambia lo ya aceptado.
+        Los checkouts abiertos conservan los documentos que se les presentaron.
+        En `privacy`, el servidor además abre una solicitud de nueva aceptación para los
+        usuarios actuales y les envía un correo; enviar el correo no equivale a aceptar.
+        Un contrato puede quedar ligado a un cambio de precio programado (`price_change`).
+        409 `NO_DRAFT` si no hay borrador.
+      x-historias:
+        - ADM-311
+        - BE-306
+      x-estado: propuesta
+      parameters:
+        - name: gymId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                file_confirmed:
+                  type: boolean
+                  description: Obligatorio (true) si el borrador es PDF o lo preparó Axessa — el owner confirma que el archivo corresponde a este documento.
+      responses:
+        "200":
+          description: Versión publicada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalDocument"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          description: No hay borrador (`NO_DRAFT`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/gyms/:
+    get:
+      operationId: listMemberGyms
+      summary: Gimnasios disponibles para el socio, con su membresía si la tiene (GymPartner)
+      x-historias: [APP-101]
+      x-estado: existe
+      responses:
+        "200":
+          description: Gimnasios
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MemberGym"
+              examples:
+                catalogo:
+                  externalValue: ../../mocks/fixtures/member-gyms/catalogo.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+  /api/gyms/{gymId}/:
+    get:
+      operationId: getMemberGym
+      summary: Detalle del gimnasio para el socio (planes, cuotas y membresía)
+      x-historias: [APP-101]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Gimnasio
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberGym"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "404":
+          description: No existe
+  /api/gyms/{gymId}/enroll/:
+    post:
+      operationId: startEnrollment
+      summary: Inicia la inscripción y devuelve la liga de pago (Stripe Checkout en modo setup)
+      description: |
+        No crea la membresía: se crea al volver del pago con `enroll/finish/`.
+        Formato heredado: 400 devuelve un objeto campo → mensaje y 409 `{detail}`; migrar a `Error` (BE-004).
+      x-historias: [APP-106]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnrollInput"
+      responses:
+        "200":
+          description: Liga de pago
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollCheckout"
+        "400":
+          description: Errores por campo (objeto campo → mensaje)
+        "409":
+          description: Ya tiene membresía o el gimnasio no acepta inscripciones (`{detail}`)
+  /api/gyms/{gymId}/enroll/finish/:
+    post:
+      operationId: finishEnrollment
+      summary: Al volver del pago, cobra y crea la membresía (queda por validar en mostrador)
+      x-historias: [APP-106, APP-108]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id]
+              properties:
+                session_id: {type: string}
+      responses:
+        "200":
+          description: Gimnasio con la membresía creada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberGym"
+        "402":
+          description: El cobro falló; no se creó la membresía (`{detail}`)
+  /api/me/memberships/:
+    get:
+      operationId: listMyMemberships
+      summary: Mis membresías y si puedo entrar ahora (regla de acceso, docs/06 §11)
+      x-historias: [APP-201, APP-202]
+      x-estado: existe
+      responses:
+        "200":
+          description: Membresías
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Membership"
+              examples:
+                sin-membresia:
+                  externalValue: ../../mocks/fixtures/member-app/sin-membresia.json
+                por-validar:
+                  externalValue: ../../mocks/fixtures/member-app/por-validar.json
+                activa:
+                  externalValue: ../../mocks/fixtures/member-app/activa.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+  /api/gyms/{gymId}/legal-documents/:
+    get:
+      operationId: getMemberLegalDocuments
+      summary: Contrato y aviso de privacidad vigentes, para leerlos antes de aceptar (GymPartner)
+      description: Solo la versión publicada. La inscripción envía las versiones aceptadas (docs/10, docs/18 GP-UX-01).
+      x-historias: [APP-105]
+      x-estado: propuesta
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Documentos vigentes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MemberLegalDocument"
+              examples:
+                vigentes:
+                  externalValue: ../../mocks/fixtures/member-legal/vigentes.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+  /api/plans/{planId}/quote/:
+    post:
+      operationId: quotePlan
+      summary: Desglose de lo que se paga hoy y de los siguientes cobros con fecha (docs/06 §16, docs/18 GP-UX-02)
+      description: |
+        El servidor calcula prorrateo, calendario de cobro de la sucursal y mantenimiento. El front no
+        calcula fechas: si no hay cotización, no permite continuar al pago.
+      x-historias: [APP-102]
+      x-estado: propuesta
+      parameters:
+        - in: path
+          name: planId
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Cotización
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollQuote"
+              examples:
+                mensual:
+                  externalValue: ../../mocks/fixtures/enroll-quote/mensual.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+  /api/me/memberships/{memberId}/pending-charges/:
+    get:
+      operationId: getPendingCharges
+      summary: Saldo que bloquea el acceso y que el socio puede pagar ahora (APP-304, docs/18 §9)
+      description: |
+        Mensualidades vencidas, mantenimiento o reconexión, según la causa del bloqueo. El servidor decide
+        los conceptos y montos (docs/06 §4.3 y §6). `can_pay: false` con `reason` si no se puede pagar
+        desde la app (por ejemplo, fuera de la ventana de reconexión).
+        En el front, detrás de la bandera NEXT_PUBLIC_GP_PAYMENT_RECOVERY.
+      x-historias: [APP-201, APP-304]
+      x-estado: propuesta
+      parameters:
+        - in: path
+          name: memberId
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Saldo pendiente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingCharges"
+              examples:
+                mensualidad:
+                  externalValue: ../../mocks/fixtures/pending-charges/mensualidad.json
+                mantenimiento:
+                  externalValue: ../../mocks/fixtures/pending-charges/mantenimiento.json
+                reconexion:
+                  externalValue: ../../mocks/fixtures/pending-charges/reconexion.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+  /api/me/memberships/{memberId}/pay/:
+    post:
+      operationId: startPendingPayment
+      summary: Liga de pago del saldo pendiente (Stripe Checkout en modo payment)
+      x-historias: [APP-304]
+      x-estado: propuesta
+      parameters:
+        - in: path
+          name: memberId
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Liga de pago
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollCheckout"
+        "409":
+          description: No hay saldo que pagar o no se puede pagar desde la app (`Error`)
+  /api/me/memberships/{memberId}/pay/finish/:
+    post:
+      operationId: finishPendingPayment
+      summary: Al volver del pago, aplica el cobro y devuelve la membresía con su acceso actualizado
+      x-historias: [APP-304]
+      x-estado: propuesta
+      parameters:
+        - in: path
+          name: memberId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id]
+              properties:
+                session_id: {type: string}
+      responses:
+        "200":
+          description: Membresía actualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Membership"
+        "402":
+          description: El cobro falló; el saldo sigue pendiente (`Error`)
+  /api/me/payment-method/:
+    post:
+      operationId: startPaymentMethodUpdate
+      summary: Liga para guardar una tarjeta nueva (Stripe Checkout en modo setup, APP-303)
+      description: Cambiar la tarjeta no paga el saldo vencido; el socio lo paga con `pay/`. En el front, detrás de la bandera NEXT_PUBLIC_GP_PAYMENT_RECOVERY.
+      x-historias: [APP-303]
+      x-estado: propuesta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [member_id]
+              properties:
+                member_id: {type: integer}
+      responses:
+        "200":
+          description: Liga de Stripe
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollCheckout"
+  /api/me/payment-method/finish/:
+    post:
+      operationId: finishPaymentMethodUpdate
+      summary: Al volver de Stripe, confirma la tarjeta guardada
+      x-historias: [APP-303]
+      x-estado: propuesta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id]
+              properties:
+                session_id: {type: string}
+      responses:
+        "200":
+          description: Tarjeta guardada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentMethod"
+        "402":
+          description: El banco rechazó la tarjeta (`Error`)
+  /api/gyms/{gymId}/sessions/:
+    get:
+      operationId: listMemberSessions
+      summary: Clases de la sucursal para reservar (APP-601), en un rango de fechas
+      description: |
+        Para el socio. El servidor aplica los tiempos de reserva de la sucursal (ClassSettings, D-64),
+        el cupo, el plan y el estado del acceso, y devuelve en cada sesión si se puede reservar o
+        cancelar y por qué no (`note`). El front no calcula ventanas ni cupos.
+        En el front, detrás de la bandera NEXT_PUBLIC_GP_CLASS_BOOKING.
+      x-historias: [APP-601, APP-603]
+      x-estado: propuesta
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+        - in: query
+          name: from
+          required: true
+          schema: {type: string, format: date}
+        - in: query
+          name: to
+          required: true
+          schema: {type: string, format: date}
+      responses:
+        "200":
+          description: Agenda
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberSessions"
+              examples:
+                semana:
+                  externalValue: ../../mocks/fixtures/member-sessions/semana.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+  /api/sessions/{sessionId}/reservations/:
+    post:
+      operationId: reserveSession
+      summary: Reservar un lugar en la clase (APP-602)
+      x-historias: [APP-602]
+      x-estado: propuesta
+      parameters:
+        - in: path
+          name: sessionId
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Sesión con la reserva confirmada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberSession"
+        "409":
+          description: "`CLASS_FULL`, `BOOKING_CLOSED`, `BOOKING_NOT_OPEN`, `PLAN_NOT_ALLOWED` o `ACCESS_BLOCKED` (`Error`)"
+    delete:
+      operationId: cancelReservation
+      summary: Cancelar mi reserva; libera el lugar (APP-602)
+      x-historias: [APP-602]
+      x-estado: propuesta
+      parameters:
+        - in: path
+          name: sessionId
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Sesión sin la reserva
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberSession"
+        "409":
+          description: "`CANCEL_CLOSED`: ya pasó el límite para cancelar (`Error`)"
+  /api/access/qr/:
+    post:
+      operationId: requestAccessQr
+      summary: Código QR de acceso de vida corta
+      x-historias: [APP-204]
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [member_id]
+              properties:
+                member_id: {type: integer}
+      responses:
+        "200":
+          description: Token del QR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessQr"
+        "403":
+          description: Sin acceso en este momento; el front vuelve a consultar sus membresías
+  /api/me/guest-passes/:
+    get:
+      operationId: listGuestPasses
+      summary: Pases reservados; autorización independiente del saldo posterior del titular
+      x-historias:
+        - ADM-301
+        - APP-INVITADOS
+      x-estado: propuesta
+      parameters: &a4
+        - name: member_id
+          in: query
+          required: true
+          schema: *a3
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: &a9
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestPasses"
+        "400":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: reserveGuestPass
+      summary: Reservar cupo atómicamente antes de registrar y validar invitado
+      x-historias:
+        - ADM-301
+        - APP-INVITADOS
+      x-estado: propuesta
+      parameters: *a4
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestReservation"
+      responses:
+        "200":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestPasses"
+        "400":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/me/guest-passes/{passId}/qr/:
+    post:
+      operationId: createGuestQr
+      summary: QR de pase autorizado y no consumido; no requiere saldo positivo del titular
+      x-historias:
+        - ADM-301
+        - APP-INVITADOS
+      x-estado: propuesta
+      parameters:
+        - name: passId
+          in: path
+          required: true
+          schema: *a3
+        - name: member_id
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestQr"
+        "400":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/members/{memberId}/:
+    patch:
+      operationId: updateMemberPersonalData
+      summary: Confirmar o corregir los datos personales del socio en la primera visita (docs/19)
+      description: |
+        Owner, gerente y recepción de la sucursal del socio. Se registra en la auditoría quién cambió
+        qué. Si cambia el correo, el servidor debe pedir al socio que confirme el nuevo antes de usarlo
+        para iniciar sesión. GET de este recurso ya existe en el backend.
+      x-historias: [ADM-201]
+      x-estado: propuesta
+      parameters:
+        - in: path
+          name: memberId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberPersonalDataInput"
+      responses:
+        "200":
+          description: Socio actualizado (mismo formato que GET)
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+  /api/staff/brand/:
+    get:
+      operationId: getBrand
+      summary: Colores de marca del portal de la organización (docs/16)
+      description: |
+        Color principal y acento opcional elegidos por el owner. `null` = colores de Axessa.
+        Los colores semánticos (éxito, error, atención, información, neutral) y la escala neutral
+        no se personalizan. Lo consulta todo el personal de la organización para pintar el portal;
+        la consola de Axessa no lo aplica.
+      x-historias:
+        - ADM-711
+      x-estado: propuesta
+      responses:
+        "200":
+          description: Colores vigentes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+              examples:
+                predeterminado:
+                  externalValue: ../../mocks/fixtures/brand/predeterminado.json
+                personalizado:
+                  externalValue: ../../mocks/fixtures/brand/personalizado.json
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+    put:
+      operationId: saveBrand
+      summary: Guardar los colores de marca (solo owner)
+      x-historias:
+        - ADM-711
+      x-estado: propuesta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandInput"
+      responses:
+        "200":
+          description: Colores guardados
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+  /api/staff/team/:
+    get:
+      operationId: getTeam
+      summary: Personal de la organización, sucursales administrables y límites; solo owner
+      x-historias:
+        - ADM-701
+        - ADM-702
+        - BE-005
+        - BE-007
+        - BE-008
+      x-estado: propuesta
+      parameters: []
+      responses:
+        "200":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "400":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/team/invitations/:
+    post:
+      operationId: inviteTeamMember
+      summary: Invitar por correo, reservar cupo durante 3 días; un rol y una sucursal por identidad
+      x-historias:
+        - ADM-701
+        - ADM-702
+        - BE-005
+        - BE-007
+        - BE-008
+      x-estado: propuesta
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: &a11
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamInvite"
+      responses:
+        "200":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "400":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/team/{staff_id}/access/:
+    patch:
+      operationId: updateTeamAccess
+      summary: Reemplazar rol y única sucursal; no transferir propiedad
+      x-historias:
+        - ADM-701
+        - ADM-702
+        - BE-005
+        - BE-007
+        - BE-008
+      x-estado: propuesta
+      parameters: &a5
+        - name: staff_id
+          in: path
+          required: true
+          schema: &a12
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamAccess"
+      responses:
+        "200":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "400":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/team/{staff_id}/resend/:
+    post:
+      operationId: team_resend
+      summary: "Acción auditada de personal: resend"
+      x-historias:
+        - ADM-701
+        - ADM-702
+        - BE-005
+        - BE-007
+        - BE-008
+      x-estado: propuesta
+      parameters: *a5
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamAction"
+      responses:
+        "200":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "400":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/team/{staff_id}/cancel/:
+    post:
+      operationId: team_cancel
+      summary: "Acción auditada de personal: cancel"
+      x-historias:
+        - ADM-701
+        - ADM-702
+        - BE-005
+        - BE-007
+        - BE-008
+      x-estado: propuesta
+      parameters: *a5
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamAction"
+      responses:
+        "200":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "400":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/team/{staff_id}/deactivate/:
+    post:
+      operationId: team_deactivate
+      summary: "Acción auditada de personal: deactivate"
+      x-historias:
+        - ADM-701
+        - ADM-702
+        - BE-005
+        - BE-007
+        - BE-008
+      x-estado: propuesta
+      parameters: *a5
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamAction"
+      responses:
+        "200":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "400":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/team/{staff_id}/reinvite/:
+    post:
+      operationId: team_reinvite
+      summary: "Acción auditada de personal: reinvite"
+      x-historias:
+        - ADM-701
+        - ADM-702
+        - BE-005
+        - BE-007
+        - BE-008
+      x-estado: propuesta
+      parameters: *a5
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamAction"
+      responses:
+        "200":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "400":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff-invitations/{token}/:
+    get:
+      description: |
+        Se abre antes de iniciar sesión. Devuelve solo lo mínimo: sucursal, rol, correo
+        enmascarado, estado y vencimiento. No revela datos de otras organizaciones. Un token
+        inválido responde 404 sin distinguir si existió.
+      parameters: &a6
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      x-historias: &a7
+        - ADM-701
+      x-estado: propuesta
+      responses: &a8
+        "200":
+          description: Invitación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitationPreview"
+        "403":
+          description: Cuenta o permiso incorrecto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Invitación no disponible
+      security: []
+      operationId: previewStaffInvitation
+      summary: Vista previa mínima de una invitación; no concede permisos
+  /api/staff-invitations/{token}/accept/:
+    post:
+      parameters: *a6
+      x-historias: *a7
+      x-estado: propuesta
+      responses: *a8
+      operationId: acceptStaffInvitation
+      summary: Aceptación autenticada; verificar correo Clerk, vigencia, organización, asignación única y cupo en transacción
+components:
+  parameters:
+    GymId:
+      name: gym_id
+      in: path
+      required: true
+      schema:
+        type: integer
+  securitySchemes:
+    clerk:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token de sesión de Clerk (`getToken()`).
+  responses:
+    NoAutenticado:
+      description: Sin sesión válida
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    SinPermiso:
+      description: El rol o la sucursal no permiten esta operación
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NoEncontrado:
+      description: No existe o no está entre las sucursales autorizadas
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ErrorServidor:
+      description: Error inesperado del servidor
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    MemberPaymentStatus:
+      type: object
+      additionalProperties: false
+      required: [member_id, status]
+      properties:
+        member_id: {type: integer}
+        status:
+          type: string
+          enum: [current, pending, failed, unknown]
+    Role:
+      type: string
+      enum:
+        - owner
+        - manager
+        - receptionist
+        - superadmin
+    GymRef:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    StaffInfo:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - gyms
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+        gyms:
+          type: array
+          description: Sucursales asignadas a esta cuenta.
+          items:
+            $ref: "#/components/schemas/GymRef"
+    TenantCapabilities:
+      type: object
+      additionalProperties: false
+      description: Paquete de la organización, calculado en servidor (BE-002). Nombres de campo por confirmar con backend.
+      required:
+        - gym_limit
+        - gym_count
+        - gym_management_mode
+        - primary_gym_id
+        - can_create_gym
+      properties:
+        gym_limit:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          description: Máximo de sucursales del paquete. `null` = sin límite.
+        gym_count:
+          type: integer
+          minimum: 0
+          description: Sucursales creadas que cuentan para el límite.
+        gym_management_mode:
+          type: string
+          enum:
+            - single
+            - multi
+          description: Experiencia del portal según el paquete, no según cuántas sucursales hay.
+        primary_gym_id:
+          type:
+            - integer
+            - "null"
+          description: En modo `single`, la sucursal del owner. `null` si aún no existe.
+        can_create_gym:
+          type: boolean
+          description: Si el owner puede crear otra sucursal ahora mismo. El servidor lo vuelve a validar al crear.
+    Me:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - first_name
+        - last_name
+        - email
+      properties:
+        id:
+          type: integer
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          description: Celular de 10 dígitos; lo usa la inscripción para precargar datos.
+        user_type:
+          type: string
+          description: Tipo de usuario del backend (lo muestra la página de depuración).
+        staff:
+          $ref: "#/components/schemas/StaffInfo"
+        tenant:
+          $ref: "#/components/schemas/TenantCapabilities"
+    StaffGym:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - members
+        - pending_verification
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        members:
+          type: integer
+          minimum: 0
+        pending_verification:
+          type: integer
+          minimum: 0
+        setup_state:
+          description: |
+            Estado de la sucursal para el selector y el menú (docs/12): `draft` mientras se
+            configura, `active` cuando ya vende. Opcional hasta que el backend lo exponga (BE-104).
+          type: string
+          enum: [draft, active]
+        organization:
+          description: |
+            Organización (tenant) de la sucursal. Propuesta para la asistencia del superadmin
+            (docs/12, D-64): permite mostrar organización, sucursal y alcance sin confundir varias
+            organizaciones con "Toda la cadena". Opcional hasta que el backend lo exponga.
+          type: object
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+    GymCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - phone
+        - address
+        - timezone
+        - schedule
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        phone:
+          type: string
+          pattern: ^[0-9]{10}$
+        address:
+          type: object
+          additionalProperties: false
+          required:
+            - street
+            - number
+            - neighborhood
+            - postal_code
+            - city
+            - state
+          properties:
+            street:
+              type: string
+              minLength: 1
+            number:
+              type: string
+              minLength: 1
+              description: Número exterior; acepta S/N.
+            neighborhood:
+              type: string
+              minLength: 1
+            postal_code:
+              type: string
+              pattern: ^[0-9]{5}$
+            city:
+              type: string
+              minLength: 1
+            state:
+              type: string
+              minLength: 1
+        timezone:
+          type: string
+          description: Zona IANA de la sucursal.
+          examples:
+            - America/Mexico_City
+        schedule:
+          $ref: "#/components/schemas/GymSchedule"
+    GymSchedule:
+      type: object
+      additionalProperties: false
+      description: |
+        Horario general de la sucursal. 24/7 es explícito (`open_24h: true` y `days` vacío);
+        no se representa como 00:00–23:59. El horario por área se configura después (RN-72).
+      required:
+        - open_24h
+        - days
+      properties:
+        open_24h:
+          type: boolean
+        days:
+          type: array
+          maxItems: 7
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - weekday
+              - closed
+              - opens
+              - closes
+            properties:
+              weekday:
+                type: integer
+                minimum: 1
+                maximum: 7
+                description: 1 = lunes … 7 = domingo.
+              closed:
+                type: boolean
+              opens:
+                type:
+                  - string
+                  - "null"
+                pattern: ^[0-2][0-9]:[0-5][0-9]$
+              closes:
+                type:
+                  - string
+                  - "null"
+                pattern: ^[0-2][0-9]:[0-5][0-9]$
+    BillingPolicyKind:
+      type: string
+      enum:
+        - recurring
+        - one_time
+      description: |
+        `recurring`: cargo automático cada mes a la tarjeta guardada (puede tener plazo forzoso).
+        `one_time`: pago único por una vigencia (anual, por días, por visitas); sin reintentos ni fallas.
+    RecurringRules:
+      type: object
+      additionalProperties: false
+      required:
+        - window_start_day
+        - window_end_day
+        - retry_days
+        - grace_days
+        - max_failures
+        - failure_mode
+        - void_on_suspend
+        - reconnection_reference
+        - notice_days
+        - finish_cancel_at_desk
+        - minimum_term
+      properties:
+        window_start_day:
+          type: integer
+          minimum: 1
+          maximum: 28
+          description: Día en que se genera el cargo y se intenta cobrar (RN-17).
+        window_end_day:
+          type: integer
+          minimum: 1
+          maximum: 28
+          description: Último día para cobrar ese cargo; >= window_start_day.
+        retry_days:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 28
+          description: Días de intento, dentro de la ventana y en orden.
+        grace_days:
+          type: integer
+          minimum: 0
+          maximum: 10
+          description: Días con acceso tras la primera falla (RN-19).
+        max_failures:
+          type: integer
+          minimum: 1
+          description: Fallas para suspender (RN-21).
+        failure_mode:
+          type: string
+          enum:
+            - same_charge
+            - distinct_months
+          description: "`same_charge`: cada intento fallido del mismo cargo cuenta. `distinct_months`: cada mes que termina sin pagar cuenta."
+        void_on_suspend:
+          type: boolean
+          description: Al suspender, anular los cargos fallidos (true) o seguir debiéndolos (false).
+        reconnection_reference:
+          type:
+            - string
+            - "null"
+          enum:
+            - calendar_year
+            - from_enrollment
+            - from_suspension
+            - null
+        notice_days:
+          type: integer
+          minimum: 0
+          description: Aviso de baja en días (RN-27).
+        finish_cancel_at_desk:
+          type: boolean
+          description: La baja se completa en recepción (RN-28).
+        minimum_term:
+          description: Plazo forzoso del plan. `null` = sin plazo, cancela cuando quiera con aviso.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/MinimumTerm"
+        reconnection_enabled:
+          type: boolean
+        reconnection_price:
+          oneOf:
+            - type: "null"
+            - &a10
+              type: integer
+              minimum: 0
+      description: La gracia para acceso prevalece sobre el umbral de fallas. Si reconnection_enabled es false, referencia y precio son null.
+    MinimumTerm:
+      type: object
+      additionalProperties: false
+      required:
+        - months
+        - penalty_type
+        - penalty_value
+        - at_term_end
+      properties:
+        months:
+          type: integer
+          minimum: 1
+        penalty_type:
+          type: string
+          enum:
+            - fixed
+            - percent_remaining
+          description: "`fixed`: monto en centavos MXN. `percent_remaining`: % de las mensualidades que faltan."
+        penalty_value:
+          type: integer
+          minimum: 0
+          description: Centavos (fixed) o porcentaje 0–100 (percent_remaining).
+        at_term_end:
+          type: string
+          enum:
+            - continue
+            - end
+          description: "Al cumplir el plazo: `continue` sigue cobrando mes a mes sin plazo; `end` termina la suscripción."
+    OneTimeRules:
+      type: object
+      additionalProperties: false
+      required:
+        - validity_value
+        - validity_unit
+        - allow_extra_days
+      properties:
+        validity_value:
+          type: integer
+          minimum: 1
+        validity_unit:
+          type: string
+          enum:
+            - days
+            - months
+        allow_extra_days:
+          type: boolean
+          description: |
+            Permite comprar días extra (RN-84): solo cuando la vigencia ya terminó, corren desde
+            el día del pago, sin máximo ni plazo límite. El precio por día lo define cada plan.
+    BillingPolicyInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - kind
+        - recurring
+        - one_time
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        kind:
+          $ref: "#/components/schemas/BillingPolicyKind"
+        recurring:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/RecurringRules"
+        one_time:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/OneTimeRules"
+        reason:
+          type: string
+    BillingPolicy:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - kind
+        - version
+        - plans_count
+        - updated_at
+        - recurring
+        - one_time
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/BillingPolicyKind"
+        version:
+          type: integer
+          minimum: 1
+          description: Versión vigente para altas nuevas.
+        plans_count:
+          type: integer
+          minimum: 0
+          description: Planes que la usan.
+        updated_at:
+          type: string
+          format: date-time
+        recurring:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/RecurringRules"
+        one_time:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/OneTimeRules"
+    SetupStepKey:
+      type: string
+      description: |
+        Pasos de la guía en el orden en que se muestran: obligatorios (general a payments) y
+        recomendados (staff, schedule) o a cargo de Axessa (devices). El front define títulos y textos.
+      enum:
+        - general
+        - billing_policies
+        - charge_concepts
+        - plans
+        - contract
+        - payments
+        - staff
+        - schedule
+        - devices
+    SetupStep:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+        - status
+        - required
+        - skippable
+        - pending_reason
+        - updated_at
+      properties:
+        key:
+          $ref: "#/components/schemas/SetupStepKey"
+        status:
+          type: string
+          enum:
+            - pending
+            - complete
+            - needs_review
+            - skipped
+            - managed_by_axessa
+          description: |
+            `needs_review`: tenía datos, pero un cambio relacionado obliga a revisarlo.
+            `skipped`: el owner lo omitió (solo pasos `skippable`).
+            `managed_by_axessa`: lo configura Axessa; el owner solo ve el estado.
+        required:
+          type: boolean
+          description: Obligatorio para activar la sucursal.
+        skippable:
+          type: boolean
+          description: El owner puede omitirlo (con motivo) y activar sin él.
+        pending_reason:
+          type:
+            - string
+            - "null"
+          description: Qué falta, en texto para el owner. `null` si está completo.
+        updated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+    GymSetup:
+      type: object
+      additionalProperties: false
+      required:
+        - gym_id
+        - state
+        - can_activate
+        - required_done
+        - required_total
+        - steps
+      properties:
+        gym_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - draft
+            - active
+          description: En `draft` la sucursal no vende ni abre puertas.
+        can_activate:
+          type: boolean
+          description: Calculado en servidor; el botón de activar depende solo de este valor.
+        required_done:
+          type: integer
+          minimum: 0
+        required_total:
+          type: integer
+          minimum: 0
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/SetupStep"
+    Error:
+      type: object
+      description: Formato uniforme de error (BE-004).
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: Código estable para el front, por ejemplo `NOT_AUTHENTICATED` o `GYM_LIMIT_REACHED`.
+        message:
+          type: string
+          description: Texto en español para mostrar al usuario.
+        detail:
+          type: object
+          description: Datos adicionales, por ejemplo errores por campo.
+          additionalProperties: true
+    ClassDuration:
+      type: object
+      additionalProperties: false
+      description: Anticipación respecto al inicio de la clase.
+      required:
+        - value
+        - unit
+      properties:
+        value:
+          type: integer
+          minimum: 0
+          maximum: 1440
+        unit:
+          type: string
+          enum:
+            - minutes
+            - hours
+            - days
+    ClassSettings:
+      type: object
+      additionalProperties: false
+      description: |
+        Tiempos de reserva de la sucursal (D-64, propuesta de contrato). Con I = inicio de la clase:
+        se puede reservar si `I − open_before ≤ ahora < I − close_before` y quedan lugares;
+        se puede cancelar desde la app si `ahora < I − cancel_before`. Límites:
+        open_before de 1 hora a 60 días; close_before de 0 hasta menos que open_before;
+        cancel_before de 0 a 7 días. `null` = aún no configurado.
+      required:
+        - open_before
+        - close_before
+        - cancel_before
+        - updated_at
+      properties:
+        open_before:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ClassDuration"
+        close_before:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ClassDuration"
+        cancel_before:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ClassDuration"
+        updated_at:
+          oneOf:
+            - type: "null"
+            - type: string
+              format: date-time
+    ClassSettingsInput:
+      type: object
+      additionalProperties: false
+      required:
+        - open_before
+        - close_before
+        - cancel_before
+      properties:
+        open_before:
+          $ref: "#/components/schemas/ClassDuration"
+        close_before:
+          $ref: "#/components/schemas/ClassDuration"
+        cancel_before:
+          $ref: "#/components/schemas/ClassDuration"
+        reason:
+          type: string
+          description: Obligatorio si ya estaba configurado; va a auditoría.
+    BillingCalendar:
+      type: object
+      additionalProperties: false
+      description: |
+        Calendario de cobro de la sucursal (D-56). Es uno solo para todas las mensualidades.
+        El primer día de intento es el corte: ahí se genera el cargo del mes y se prorratea
+        hasta el día anterior. Si falla el último intento, el socio se suspende al terminar
+        su gracia (días después del último intento). Vacío = aún no configurado.
+        Un cambio aplica desde el siguiente ciclo.
+      required:
+        - attempt_days
+        - updated_at
+      properties:
+        attempt_days:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 28
+          description: Días del mes en que se intenta cobrar, en orden ascendente.
+        updated_at:
+          oneOf:
+            - type: "null"
+            - type: string
+              format: date-time
+    BillingCalendarInput:
+      type: object
+      additionalProperties: false
+      required:
+        - attempt_days
+      properties:
+        attempt_days:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 28
+        reason:
+          type: string
+          description: Obligatorio si ya estaba configurado; va a auditoría.
+    PlanRecurringRules:
+      type: object
+      additionalProperties: false
+      description: |
+        Reglas de una mensualidad (D-56). Los días de intento vienen del calendario de la
+        sucursal; no hay "fallas para suspender" ni conteo por meses: falla el último
+        intento → suspensión al terminar la gracia.
+      required:
+        - grace_days
+        - void_on_suspend
+        - reconnection_enabled
+        - reconnection_price
+        - reconnection_reference
+        - notice_days
+        - finish_cancel_at_desk
+        - minimum_term
+      properties:
+        grace_days:
+          type: integer
+          minimum: 0
+          maximum: 10
+          description: Días de acceso después del último intento fallido.
+        void_on_suspend:
+          type: boolean
+          description: Al suspender, anular lo no pagado (true) o seguir debiéndolo (false).
+        reconnection_enabled:
+          type: boolean
+        reconnection_price:
+          description: Centavos; 0 es válido. `null` si no hay reconexión.
+          oneOf:
+            - type: "null"
+            - type: integer
+              minimum: 0
+        reconnection_reference:
+          description: Hasta cuándo puede reconectarse. `null` si no hay reconexión.
+          type:
+            - string
+            - "null"
+          enum:
+            - calendar_year
+            - from_enrollment
+            - from_suspension
+            - null
+        notice_days:
+          type: integer
+          minimum: 0
+        finish_cancel_at_desk:
+          type: boolean
+        minimum_term:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/MinimumTerm"
+    PlanBillingRules:
+      type: object
+      additionalProperties: false
+      description: Forma de pago del plan. `recurring` lleva `recurring`; `one_time` lleva `one_time`.
+      required:
+        - kind
+        - recurring
+        - one_time
+      properties:
+        kind:
+          $ref: "#/components/schemas/BillingPolicyKind"
+        recurring:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/PlanRecurringRules"
+        one_time:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/OneTimeRules"
+    PlanFee:
+      type: object
+      additionalProperties: false
+      description: Cobro incluido en el plan. 0 es válido y distinto de no tenerlo (`null`).
+      required:
+        - amount
+      properties:
+        amount:
+          type: integer
+          minimum: 0
+          description: Centavos MXN.
+    PlanMaintenance:
+      type: object
+      additionalProperties: false
+      description: |
+        Mantenimiento del plan (0 es válido). Primer cargo: mensualidad → primer corte después
+        de la fecha de alta + `offset_months`; pago único → fecha de alta + `offset_months`.
+        Se repite cada `interval_months` mientras el plan esté vigente.
+      required:
+        - amount
+        - interval_months
+        - offset_months
+      properties:
+        amount:
+          type: integer
+          minimum: 0
+        interval_months:
+          type: integer
+          minimum: 1
+        offset_months:
+          type: integer
+          minimum: 0
+    PlanGuests:
+      type: object
+      additionalProperties: false
+      description: Pases de invitado. El periodo se deduce de la forma de pago (por mes o por vigencia).
+      required:
+        - quantity
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+    PlanStatus:
+      type: string
+      enum:
+        - draft
+        - on_sale
+        - retired
+      description: "`draft`: guardado, aún no se vende. `on_sale`: en venta. `retired`: ya no se ofrece; sus socios conservan sus condiciones."
+    PlanInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - price
+        - access_limit
+        - max_members
+        - enrollment
+        - maintenance
+        - guests
+        - extra_day_price
+        - billing
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        price:
+          type: integer
+          minimum: 0
+          description: Centavos. Mensualidad o precio del periodo.
+        access_limit:
+          description: Visitas del titular por mes (mensualidad) o por vigencia (pago único). `null` = ilimitadas.
+          oneOf:
+            - type: "null"
+            - type: integer
+              minimum: 1
+        max_members:
+          oneOf:
+            - type: "null"
+            - type: integer
+              minimum: 1
+        enrollment:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/PlanFee"
+        maintenance:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/PlanMaintenance"
+        guests:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/PlanGuests"
+        extra_day_price:
+          description: Solo pago único con días extra permitidos. Centavos; 0 válido.
+          oneOf:
+            - type: "null"
+            - type: integer
+              minimum: 0
+        billing:
+          $ref: "#/components/schemas/PlanBillingRules"
+    Plan:
+      type: object
+      additionalProperties: false
+      description: |
+        Plan de la sucursal (D-55, D-56). Con al menos un socio inscrito (aunque haya pagado $0)
+        PUT responde 409: sus condiciones quedan fijas. Solo el precio cambia, con un cambio
+        de precio programado.
+      required:
+        - name
+        - price
+        - access_limit
+        - max_members
+        - enrollment
+        - maintenance
+        - guests
+        - extra_day_price
+        - billing
+        - id
+        - gym_id
+        - status
+        - enrolled_count
+        - scheduled_price_change
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        price:
+          type: integer
+          minimum: 0
+          description: Centavos. Mensualidad o precio del periodo.
+        access_limit:
+          description: Visitas del titular por mes (mensualidad) o por vigencia (pago único). `null` = ilimitadas.
+          oneOf:
+            - type: "null"
+            - type: integer
+              minimum: 1
+        max_members:
+          oneOf:
+            - type: "null"
+            - type: integer
+              minimum: 1
+        enrollment:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/PlanFee"
+        maintenance:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/PlanMaintenance"
+        guests:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/PlanGuests"
+        extra_day_price:
+          description: Solo pago único con días extra permitidos. Centavos; 0 válido.
+          oneOf:
+            - type: "null"
+            - type: integer
+              minimum: 0
+        billing:
+          $ref: "#/components/schemas/PlanBillingRules"
+        id:
+          type: integer
+          minimum: 1
+        gym_id:
+          type: integer
+          minimum: 1
+        status:
+          $ref: "#/components/schemas/PlanStatus"
+        enrolled_count:
+          type: integer
+          minimum: 0
+          description: Socios inscritos alguna vez. > 0 = bloqueado.
+        scheduled_price_change:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/PriceChange"
+    PriceChangeInput:
+      type: object
+      additionalProperties: false
+      required:
+        - new_price
+        - effective_date
+        - apply_to_current
+        - reason
+      properties:
+        new_price:
+          type: integer
+          minimum: 0
+          description: Centavos.
+        effective_date:
+          type: string
+          format: date
+          description: Desde cuándo se vende con el precio nuevo.
+        apply_to_current:
+          type: boolean
+          description: |
+            Solo mensualidad. true = también a socios actuales desde su siguiente cargo
+            posterior a la fecha. Socios con plazo forzoso conservan su precio hasta cumplirlo.
+        reason:
+          type: string
+          minLength: 1
+    PriceChange:
+      type: object
+      additionalProperties: false
+      description: Aumento (o ajuste) programado del precio del plan. Lo calcula y aplica el servidor.
+      required:
+        - id
+        - new_price
+        - effective_date
+        - apply_to_current
+        - status
+        - affected_members
+        - members_keeping_price
+        - created_at
+        - contract_version
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        new_price:
+          type: integer
+          minimum: 0
+        effective_date:
+          type: string
+          format: date
+        apply_to_current:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - scheduled
+            - applied
+            - cancelled
+        affected_members:
+          type: integer
+          minimum: 0
+          description: Socios actuales que pagarán el precio nuevo.
+        members_keeping_price:
+          type: integer
+          minimum: 0
+          description: Socios con plazo forzoso que conservan su precio hasta cumplirlo.
+        created_at:
+          type: string
+          format: date-time
+        contract_version:
+          description: Versión del contrato publicada para este cambio (D-57). `null` = falta subirlo.
+          oneOf:
+            - type: "null"
+            - type: integer
+              minimum: 1
+    LegalDocumentKind:
+      type: string
+      enum:
+        - privacy
+        - contract
+        - policy
+      description: "`privacy`: se acepta antes de capturar identificación y foto. `contract`: contrato con anexo técnico, se acepta en el checkout.
+        `policy`: reglamento u otra política del gimnasio."
+    LegalSection:
+      type: object
+      additionalProperties: false
+      required:
+        - heading
+        - body
+      properties:
+        heading:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body:
+          type: string
+          minLength: 1
+    PriceChangeRef:
+      type: object
+      additionalProperties: false
+      description: Cambio de precio programado al que se liga un contrato (D-57).
+      required:
+        - plan_id
+        - plan_name
+        - change_id
+        - new_price
+        - effective_date
+      properties:
+        plan_id:
+          type: integer
+          minimum: 1
+        plan_name:
+          type: string
+        change_id:
+          type: integer
+          minimum: 1
+        new_price:
+          type: integer
+          minimum: 0
+        effective_date:
+          type: string
+          format: date
+    LegalFormat:
+      type: string
+      enum:
+        - sections
+        - pdf
+      description: "`sections`: texto capturado por secciones. `pdf`: archivo subido; las aceptaciones apuntan a ese archivo exacto (sha256)."
+    LegalFile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - size_bytes
+        - sha256
+        - pages
+        - text_searchable
+        - uploaded_at
+        - uploaded_by
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        size_bytes:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        pages:
+          oneOf:
+            - type: "null"
+            - type: integer
+              minimum: 1
+        text_searchable:
+          description: false = parece escaneado (no se puede buscar ni lo lee un lector de pantalla). null = no se pudo saber.
+          type:
+            - boolean
+            - "null"
+        uploaded_at:
+          type: string
+          format: date-time
+        uploaded_by:
+          type: string
+    LegalVersion:
+      type: object
+      additionalProperties: false
+      description: Versión publicada. No se edita ni se borra.
+      required:
+        - number
+        - published_at
+        - published_by
+        - reason
+        - format
+        - sections
+        - file
+        - revocation_business_days
+        - price_change
+        - acceptances_count
+      properties:
+        format:
+          $ref: "#/components/schemas/LegalFormat"
+        file:
+          description: Solo `pdf`.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/LegalFile"
+        number:
+          type: integer
+          minimum: 1
+        published_at:
+          type: string
+          format: date-time
+        published_by:
+          type: string
+        reason:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/LegalSection"
+        revocation_business_days:
+          description: Solo contrato.
+          oneOf:
+            - type: "null"
+            - type: integer
+              minimum: 0
+        price_change:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/PriceChangeRef"
+        acceptances_count:
+          type: integer
+          minimum: 0
+    LegalDraft:
+      type: object
+      additionalProperties: false
+      required:
+        - format
+        - sections
+        - file
+        - assisted
+        - revocation_business_days
+        - price_change
+        - updated_at
+        - updated_by
+      properties:
+        format:
+          $ref: "#/components/schemas/LegalFormat"
+        file:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/LegalFile"
+        assisted:
+          type: boolean
+          description: true = lo preparó Axessa como asistencia; el owner debe revisarlo y confirmar antes de publicar.
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/LegalSection"
+        revocation_business_days:
+          oneOf:
+            - type: "null"
+            - type: integer
+              minimum: 0
+        price_change:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/PriceChangeRef"
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: string
+    LegalDraftInput:
+      type: object
+      additionalProperties: false
+      description: "El PDF se sube aparte (`draft/file/`). Con `format: pdf`, `sections` va vacío y el borrador debe tener archivo."
+      required:
+        - format
+        - sections
+        - revocation_business_days
+        - price_change
+      properties:
+        format:
+          $ref: "#/components/schemas/LegalFormat"
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/LegalSection"
+        revocation_business_days:
+          description: Obligatorio en contrato; `null` en los demás.
+          oneOf:
+            - type: "null"
+            - type: integer
+              minimum: 0
+        price_change:
+          description: Solo contrato. Cambio de precio programado que este contrato acompaña.
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required:
+                - plan_id
+                - change_id
+              properties:
+                plan_id:
+                  type: integer
+                  minimum: 1
+                change_id:
+                  type: integer
+                  minimum: 1
+    Reacceptance:
+      type: object
+      additionalProperties: false
+      description: |
+        Solicitud de nueva aceptación tras publicar un aviso de privacidad. Notificar no es
+        aceptar: se cuentan por separado. Plazo y efecto de no aceptar: pendientes (D-57).
+      required:
+        - version_number
+        - users_total
+        - notified
+        - accepted_online
+        - signed_at_desk
+        - pending
+      properties:
+        version_number:
+          type: integer
+          minimum: 1
+        users_total:
+          type: integer
+          minimum: 0
+        notified:
+          type: integer
+          minimum: 0
+        accepted_online:
+          type: integer
+          minimum: 0
+        signed_at_desk:
+          type: integer
+          minimum: 0
+        pending:
+          type: integer
+          minimum: 0
+    LegalDocument:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - title
+        - required
+        - current
+        - draft
+        - history
+        - reacceptance
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        kind:
+          $ref: "#/components/schemas/LegalDocumentKind"
+        title:
+          type: string
+        required:
+          type: boolean
+          description: Obligatorio para activar la sucursal y vender (privacidad y contrato).
+        current:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/LegalVersion"
+        draft:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/LegalDraft"
+        history:
+          type: array
+          description: Versiones publicadas, de la más reciente a la más antigua.
+          items:
+            $ref: "#/components/schemas/LegalVersion"
+        reacceptance:
+          description: Solo `privacy`, cuando hay usuarios a quienes se pidió volver a aceptar.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Reacceptance"
+    GuestPass:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - state
+        - expires_at
+        - qr_allowed
+      properties:
+        id: *a3
+        name: *a9
+        state:
+          type: string
+          enum:
+            - pending_registration
+            - pending_verification
+            - authorized
+            - used
+            - expired
+            - cancelled
+        expires_at:
+          oneOf:
+            - type: "null"
+            - *a9
+        qr_allowed:
+          type: boolean
+      description: qr_allowed solo true después de registro y validación presencial. Un saldo agotado del titular no anula este pase. expires_at null solo
+        en escenarios de demostración o fecha aún por confirmar; backend define caducidad real.
+    MemberGym:
+      type: object
+      required: [id, name, enrollment_fee, maintenance_fee, plans, membership]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        enrollment_fee: {type: string, description: Monto decimal en MXN (heredado; docs/06 §3 lo reemplaza por conceptos)}
+        maintenance_fee: {type: string}
+        plans:
+          type: array
+          items:
+            type: object
+            required: [id, name, monthly_price, benefits]
+            properties:
+              id: {type: integer}
+              name: {type: string}
+              monthly_price: {type: string}
+              benefits:
+                type: array
+                items: {type: string}
+        membership:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Membership"
+        setup_state:
+          type: string
+          enum: [draft, active]
+    Membership:
+      type: object
+      required: [member_id, gym, kind, status, verification_status, subscription, access]
+      properties:
+        member_id: {type: integer}
+        gym:
+          type: object
+          required: [id, name]
+          properties:
+            id: {type: integer}
+            name: {type: string}
+        kind: {type: string}
+        status: {type: string}
+        verification_status:
+          type: string
+          enum: [pending, verified]
+        subscription:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [status, plan]
+              properties:
+                status: {type: string}
+                plan: {type: string}
+        access:
+          type: object
+          required: [allowed, reason, message]
+          properties:
+            allowed: {type: boolean}
+            reason:
+              type: string
+              description: Motivo en minúsculas (pending_validation, overdue, maintenance_unpaid, outside_hours, pending_card…). docs/06 §11 propone códigos en mayúsculas.
+            message: {type: string}
+    EnrollInput:
+      type: object
+      required: [plan_id, first_name, last_name, phone, accepted]
+      properties:
+        plan_id: {type: integer}
+        first_name: {type: string}
+        last_name: {type: string}
+        phone: {type: string, pattern: "^\\d{10}$"}
+        accepted: {type: boolean}
+        accepted_documents:
+          type: object
+          description: Propuesta (docs/18 GP-UX-01). Versiones leídas y aceptadas.
+          properties:
+            contract: {type: integer}
+            privacy: {type: integer}
+    EnrollCheckout:
+      type: object
+      required: [url]
+      properties:
+        url: {type: string}
+    MemberLegalDocument:
+      type: object
+      additionalProperties: false
+      required: [kind, title, version, published_at, sections]
+      properties:
+        kind:
+          type: string
+          enum: [contract, privacy]
+        title: {type: string}
+        version: {type: integer, minimum: 1}
+        published_at: {type: string, format: date-time}
+        sections:
+          type: array
+          items:
+            type: object
+            required: [heading, body]
+            properties:
+              heading: {type: string}
+              body: {type: string}
+    QuoteLine:
+      type: object
+      additionalProperties: false
+      required: [label, amount]
+      properties:
+        label: {type: string}
+        amount: {type: string, description: Monto decimal en MXN}
+        date: {type: string, format: date, description: Solo en los cobros siguientes}
+        note: {type: string}
+    EnrollQuote:
+      type: object
+      additionalProperties: false
+      required: [today, total_today, upcoming]
+      properties:
+        today:
+          type: array
+          items: {$ref: "#/components/schemas/QuoteLine"}
+        total_today: {type: string}
+        upcoming:
+          type: array
+          description: Siguientes cobros con fecha. Vacío si el plan no tiene cobros posteriores.
+          items: {$ref: "#/components/schemas/QuoteLine"}
+    PendingCharges:
+      type: object
+      additionalProperties: false
+      required: [kind, lines, total, can_pay, reason, reconnection_deadline]
+      properties:
+        kind:
+          type: string
+          enum: [overdue, maintenance, reconnection]
+        lines:
+          type: array
+          items: {$ref: "#/components/schemas/QuoteLine"}
+        total: {type: string}
+        can_pay: {type: boolean}
+        reason: {type: string, description: Qué pasa al pagar, o por qué no se puede pagar desde la app}
+        reconnection_deadline:
+          description: Solo en reconexión (docs/06 §6).
+          oneOf:
+            - type: "null"
+            - {type: string, format: date}
+    PaymentMethod:
+      type: object
+      additionalProperties: false
+      required: [brand, last4, message]
+      properties:
+        brand: {type: string}
+        last4: {type: string, pattern: "^\\d{4}$"}
+        message: {type: string}
+    MemberSessions:
+      type: object
+      additionalProperties: false
+      required: [booking_enabled, booking_rules, sessions]
+      properties:
+        booking_enabled:
+          type: boolean
+          description: false si la sucursal aún no configura sus tiempos de reserva.
+        booking_rules:
+          description: Resumen legible de los tiempos de la sucursal, por ejemplo «Reservas desde 7 días antes hasta 1 hora antes».
+          oneOf:
+            - type: "null"
+            - type: string
+        sessions:
+          type: array
+          items: {$ref: "#/components/schemas/MemberSession"}
+    MemberSession:
+      type: object
+      additionalProperties: false
+      required: [id, activity, instructor, room, start, end, capacity, spots_left, status, reserved, can_book, can_cancel, note]
+      properties:
+        id: {type: string}
+        activity: {type: string}
+        instructor: {type: string}
+        room: {type: string}
+        start: {type: string, description: Fecha y hora local de la sucursal (YYYY-MM-DDTHH:MM)}
+        end: {type: string}
+        capacity: {type: integer, minimum: 1}
+        spots_left: {type: integer, minimum: 0}
+        status:
+          type: string
+          enum: [scheduled, cancelled]
+        reserved: {type: boolean, description: El socio tiene una reserva confirmada}
+        can_book: {type: boolean}
+        can_cancel: {type: boolean}
+        note:
+          description: Por qué no se puede reservar o cancelar, o cuándo abren las reservas.
+          oneOf:
+            - type: "null"
+            - type: string
+    AccessQr:
+      type: object
+      required: [token, expires_in]
+      properties:
+        token: {type: string}
+        expires_in: {type: integer, description: Segundos de vigencia}
+    GuestPasses:
+      type: object
+      additionalProperties: false
+      required:
+        - can_invite
+        - reason
+        - host_accesses_remaining
+        - remaining_invitations
+        - passes
+      properties:
+        can_invite:
+          type: boolean
+        reason:
+          type: string
+        host_accesses_remaining:
+          oneOf:
+            - type: "null"
+            - *a10
+        remaining_invitations: *a10
+        passes:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuestPass"
+      description: El backend devuelve permisos y cupo. host_accesses_remaining solo condiciona nuevas reservas; nunca revoca pases reservados. Mientras el titular no tenga acceso (pago, mantenimiento, suspensión, identidad), `can_invite` es false con el motivo en `reason`; las invitaciones ya reservadas se conservan (docs/18 §9).
+    GuestReservation:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - email
+      properties:
+        name: *a9
+        email:
+          type: string
+          format: email
+    GuestQr:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - expires_in
+      properties:
+        token: *a9
+        expires_in:
+          type: integer
+          minimum: 1
+          maximum: 300
+    TeamRole:
+      type: string
+      enum:
+        - owner
+        - manager
+        - receptionist
+    TeamEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - action
+        - reason
+        - actor
+        - occurred_at
+      properties:
+        id: *a11
+        action: *a11
+        reason: *a11
+        actor: *a11
+        occurred_at: *a11
+    TeamMember:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - display_name
+        - email
+        - role
+        - gym_id
+        - status
+        - expires_at
+        - last_activity_at
+        - is_member
+        - enforce_work_schedule
+        - revision
+        - history
+      properties:
+        id: *a12
+        display_name: *a11
+        email:
+          type: string
+          format: email
+        role:
+          $ref: "#/components/schemas/TeamRole"
+        gym_id: *a12
+        status:
+          type: string
+          enum:
+            - invited
+            - expired
+            - active
+            - inactive
+            - cancelled
+        expires_at:
+          oneOf:
+            - type: "null"
+            - *a11
+        last_activity_at:
+          oneOf:
+            - type: "null"
+            - *a11
+        is_member:
+          type: boolean
+        enforce_work_schedule:
+          type: boolean
+          const: false
+        revision: *a12
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamEvent"
+        demo_invitation_url:
+          type:
+            - string
+            - "null"
+          description: Solo en mocks; no incluir tokens de invitación en la lista productiva.
+    MemberPersonalDataInput:
+      type: object
+      additionalProperties: false
+      required: [first_name, last_name, birth_date, email, phone]
+      properties:
+        first_name: {type: string, description: Como aparece en la identificación}
+        last_name: {type: string}
+        birth_date: {type: string, format: date}
+        email: {type: string, format: email}
+        phone: {type: string, pattern: "^\\d{10}$"}
+    Brand:
+      type: object
+      additionalProperties: false
+      required:
+        - primary_color
+        - accent_color
+        - updated_at
+      properties:
+        primary_color:
+          description: Color principal en HEX (`#RRGGBB`). `null` = color de Axessa.
+          oneOf:
+            - type: "null"
+            - type: string
+              pattern: "^#[0-9A-Fa-f]{6}$"
+        accent_color:
+          description: Acento opcional en HEX. `null` = sin acento.
+          oneOf:
+            - type: "null"
+            - type: string
+              pattern: "^#[0-9A-Fa-f]{6}$"
+        updated_at:
+          oneOf:
+            - type: "null"
+            - type: string
+              format: date-time
+    BrandInput:
+      type: object
+      additionalProperties: false
+      required:
+        - primary_color
+        - accent_color
+      properties:
+        primary_color:
+          oneOf:
+            - type: "null"
+            - type: string
+              pattern: "^#[0-9A-Fa-f]{6}$"
+        accent_color:
+          oneOf:
+            - type: "null"
+            - type: string
+              pattern: "^#[0-9A-Fa-f]{6}$"
+    Team:
+      type: object
+      additionalProperties: false
+      required:
+        - mode
+        - gyms
+        - current_staff_id
+        - limits
+        - members
+        - simulation
+      properties:
+        mode:
+          type: string
+          enum:
+            - single
+            - multi
+            - unknown
+        gyms:
+          type: array
+          items:
+            $ref: "#/components/schemas/GymRef"
+        current_staff_id: *a12
+        limits:
+          type: object
+          additionalProperties: false
+          required:
+            - owner
+            - manager
+            - receptionist
+          properties:
+            owner: *a12
+            manager: *a12
+            receptionist: *a12
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamMember"
+        simulation:
+          type: boolean
+    TeamInvite:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - role
+        - gym_id
+        - reason
+      properties:
+        email:
+          type: string
+          format: email
+        role:
+          $ref: "#/components/schemas/TeamRole"
+        gym_id: *a12
+        reason:
+          type: string
+          minLength: 1
+    TeamAccess:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - gym_id
+        - reason
+        - revision
+      properties:
+        role:
+          $ref: "#/components/schemas/TeamRole"
+        gym_id: *a12
+        reason:
+          type: string
+          minLength: 1
+        revision: *a12
+    TeamAction:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+        - revision
+      properties:
+        reason:
+          type: string
+          minLength: 1
+        revision: *a12
+    TeamInvitationPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - email_hint
+        - gym_name
+        - role
+        - status
+        - expires_at
+        - simulation
+      properties:
+        email_hint:
+          type: string
+        gym_name:
+          type: string
+        role:
+          $ref: "#/components/schemas/TeamRole"
+        status:
+          type: string
+          enum:
+            - invited
+            - expired
+            - cancelled
+            - accepted
+        expires_at:
+          type:
+            - string
+            - "null"
+        simulation:
+          type: boolean

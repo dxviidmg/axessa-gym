@@ -1,0 +1,106 @@
+{
+  "mode": "multi",
+  "gyms": [
+    {
+      "id": 7,
+      "name": "Sucursal Centro"
+    },
+    {
+      "id": 8,
+      "name": "Sucursal Norte"
+    }
+  ],
+  "current_staff_id": 1,
+  "limits": {
+    "owner": 3,
+    "manager": 5,
+    "receptionist": 5
+  },
+  "members": [
+    {
+      "id": 1,
+      "display_name": "Propietario de ejemplo",
+      "email": "owner@equipo.example",
+      "role": "owner",
+      "gym_id": 7,
+      "status": "active",
+      "expires_at": null,
+      "last_activity_at": null,
+      "is_member": false,
+      "enforce_work_schedule": false,
+      "revision": 1,
+      "history": []
+    },
+    {
+      "id": 2,
+      "display_name": "Elena Ejemplo",
+      "email": "persona1@equipo.example",
+      "role": "manager",
+      "gym_id": 8,
+      "status": "active",
+      "expires_at": null,
+      "last_activity_at": null,
+      "is_member": true,
+      "enforce_work_schedule": false,
+      "revision": 1,
+      "history": []
+    },
+    {
+      "id": 3,
+      "display_name": "",
+      "email": "persona2@equipo.example",
+      "role": "receptionist",
+      "gym_id": 7,
+      "status": "invited",
+      "expires_at": null,
+      "last_activity_at": null,
+      "is_member": false,
+      "enforce_work_schedule": false,
+      "revision": 1,
+      "history": []
+    },
+    {
+      "id": 4,
+      "display_name": "",
+      "email": "persona3@equipo.example",
+      "role": "receptionist",
+      "gym_id": 7,
+      "status": "expired",
+      "expires_at": "2026-01-01T00:00:00Z",
+      "last_activity_at": null,
+      "is_member": false,
+      "enforce_work_schedule": false,
+      "revision": 1,
+      "history": []
+    },
+    {
+      "id": 5,
+      "display_name": "Mara Ejemplo",
+      "email": "persona4@equipo.example",
+      "role": "receptionist",
+      "gym_id": 7,
+      "status": "inactive",
+      "expires_at": null,
+      "last_activity_at": null,
+      "is_member": false,
+      "enforce_work_schedule": false,
+      "revision": 1,
+      "history": []
+    },
+    {
+      "id": 6,
+      "display_name": "",
+      "email": "persona5@equipo.example",
+      "role": "receptionist",
+      "gym_id": 7,
+      "status": "cancelled",
+      "expires_at": null,
+      "last_activity_at": null,
+      "is_member": false,
+      "enforce_work_schedule": false,
+      "revision": 1,
+      "history": []
+    }
+  ],
+  "simulation": true
+}

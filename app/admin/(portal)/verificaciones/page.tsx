@@ -4,18 +4,13 @@ export const instant = false;
 
 import { Suspense } from "react";
 
-import Queue from "./queue";
+import BranchRedirect from "../branch-redirect";
 
-export default function VerificationsPage() {
+// Ruta anterior (/admin/verificaciones?gym=): Verificaciones ahora vive en su sucursal (docs/12).
+export default function Page() {
   return (
-    <>
-      <h1 className="mb-[14px] title">Verificaciones</h1>
-      <p className="mb-6 text-neutral-400">
-        Socios que esperan validar su identidad. Sin identidad validada no entran al gimnasio.
-      </p>
-      <Suspense fallback={<p className="text-neutral-400">Cargando…</p>}>
-        <Queue />
-      </Suspense>
-    </>
+    <Suspense fallback={<p className="text-neutral-400">Cargando…</p>}>
+      <BranchRedirect section="socios" tab="por-verificar" />
+    </Suspense>
   );
 }

@@ -7,7 +7,7 @@ const source = fs.readFileSync(require.resolve('../lib/portals.ts'), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const context = { exports: {}, process: { env: { NEXT_PUBLIC_PORTAL_DOMAIN: 'axessa.example' } } };
 vm.runInNewContext(compiled, context);
-const { portalFromHost, canEnterPortal, pathAllowed } = context.exports;
+const { portalFromHost, canEnterPortal, pathAllowed, isPublicPath } = context.exports;
 
 test('cada hostname selecciona su experiencia sin aceptar sufijos ajenos', () => {
   assert.equal(portalFromHost('app.localhost:3000'), 'partner');
@@ -38,4 +38,11 @@ test('las rutas de los otros portales no se muestran en el hostname del socio', 
     assert.equal(pathAllowed(portal, '/sign-in/sso-callback'), true);
     assert.equal(pathAllowed(portal, '/auth/callback'), true);
   }
+});
+
+test('la invitación de personal se abre sin sesión; el resto del portal no', () => {
+  assert.equal(isPublicPath('/admin/invitacion'), true);
+  assert.equal(pathAllowed('staff', '/admin/invitacion'), true);
+  for (const path of ['/admin', '/admin/modulos/personal', '/admin/invitacion/otra', '/gimnasios']) assert.equal(isPublicPath(path), false, path);
+  assert.equal(isPublicPath('/sign-in/sso-callback'), true);
 });

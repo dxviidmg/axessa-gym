@@ -1,0 +1,20 @@
+{
+  "id": 1,
+  "first_name": "Francisco",
+  "last_name": "Mejía",
+  "email": "owner@bellwort.example",
+  "user_type": "staff",
+  "staff": {
+    "role": "owner",
+    "gyms": [
+      {
+        "id": 7,
+        "name": "Bellwort · Unión"
+      },
+      {
+        "id": 8,
+        "name": "Bellwort · Zapopan"
+      }
+    ]
+  }
+}

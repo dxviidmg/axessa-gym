@@ -1,0 +1,21 @@
+[
+  {
+    "member_id": 7001,
+    "gym": {
+      "id": 7,
+      "name": "Bellwort · Unión"
+    },
+    "kind": "member",
+    "status": "suspended",
+    "verification_status": "verified",
+    "subscription": {
+      "status": "suspended",
+      "plan": "Mensual"
+    },
+    "access": {
+      "allowed": false,
+      "reason": "suspended",
+      "message": "Tu membresía se suspendió por tres cobros fallidos. Puedes reconectarla sin pagar inscripción hasta el 31 de diciembre."
+    }
+  }
+]

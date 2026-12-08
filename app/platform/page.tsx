@@ -11,7 +11,7 @@ export default function PlatformPage() {
     <section className="card mb-6">
       <h2 className="font-display text-xl mb-2">Consulta de gimnasios</h2>
       <p className="muted mb-4">Consulta las sucursales que el backend autoriza a tu cuenta.</p>
-      <Link href="/admin/gimnasios" className="primary">Ver gimnasios</Link>
+      <Link href="/admin/cadena" className="primary">Ver sucursales</Link>
     </section>
     <section className="panel">
       <h2 className="font-display text-xl mb-3">Funciones pendientes de integración</h2>

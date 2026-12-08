@@ -2,6 +2,7 @@
 
 **Base:** `00-Documento-maestro-reglas-de-negocio.md` v1.1 · `06-Contexto-backend-v1.1.md` · **Fecha:** 21 de noviembre de 2026
 **Reemplaza a:** `axessa_gym/TASKS.md` como lista de trabajo. TASKS.md conserva fases de antes de la v1.1 (ver §1).
+**Contrato de la API:** los endpoints diseñados desde el front están en `docs/api/openapi.yaml` (flujo en `08-Flujo-contract-first.md`). Implementa contra ese contrato; si necesitas otro formato, cámbialo primero ahí.
 **Relación con el front:** cada historia indica qué pantalla la espera (`APP-xxx` en `04-Backlog-app-gympartner.md`, `ADM-xxx` en `05-Backlog-portal-gymadmin.md`).
 
 ## Cómo leer este backlog
@@ -19,7 +20,7 @@
 | **Cambiar** | Existe, pero debe ajustarse a la v1.1 |
 | **Nuevo** | No existe |
 | **⏳ Decisión** | Bloqueado por una decisión técnica o de producto |
-| **⚠️ Cliente** | Se programa configurable; el valor de Bellwort depende del cliente |
+| **⚠️ Cliente** | Se programa configurable; lo que capture Bellwort depende de las respuestas del cliente |
 
 Reglas transversales (detalle en `06-Contexto-backend-v1.1.md` §1):
 
@@ -65,7 +66,7 @@ Los consume el front hoy. Cualquier cambio debe acordarse antes:
 | ID | Historia | RN / Dec. | Prio | Front | Estado |
 |---|---|---|---|---|---|
 | BE-001 | **Clerk para todos los usuarios.** Validar el JWT contra el JWKS en cada petición, crear o enlazar el `User` por `clerk_user_id`. Eliminar simplejwt. Roles y permisos en la base propia. | D-02, D-03 | P0 | Todo | Cambiar |
-| BE-002 | **Paquete en `/api/me/`.** Agregar `tenant` con `gym_limit`, `gym_count`, `gym_management_mode` (`single`/`multi`), `primary_gym_id` y `can_create_gym`, calculados en servidor. No romper el formato actual. | 03-Validación | P0 | Paquete de un gimnasio (ya implementado, espera estos datos) | Nuevo |
+| BE-002 | **Paquete en `/api/me/`.** Contrato listo en `openapi.yaml` (`TenantCapabilities`). Agregar `tenant` con `gym_limit`, `gym_count`, `gym_management_mode` (`single`/`multi`), `primary_gym_id` y `can_create_gym`, calculados en servidor. No romper el formato actual. | 03-Validación | P0 | Paquete de un gimnasio (ya implementado, espera estos datos) | Nuevo |
 | BE-003 | **Portales por subdominio** (`app.`, `admin.`, `console.`): orígenes permitidos y CORS. El subdominio nunca concede un rol: cada operación valida identidad, organización, rol y sucursal. | 03-Validación | P0 | Login y portales | Nuevo |
 | BE-004 | **Formato uniforme de errores** `{ code, message, detail }` con los códigos de la regla de acceso y `PLAN_FULL`, `CLASS_FULL`, `HAS_PENDING_CHARGES`, `OUTSIDE_RECONNECTION_WINDOW`, `REVOCATION_EXPIRED`, `SERVICE_ALREADY_USED`, `GYM_LIMIT_REACHED`. | 06 §16 | P0 | Todo | Nuevo |
 | BE-005 | **Matriz de permisos por acción** igual a `lib/staff.ts`: precios solo owner, rescindir manager u owner, apertura remota recepción/manager/owner, programar clases manager u owner, anular cargos solo owner, reembolso según el rol del caso. | RN-01, RN-16, RN-30, RN-65 | P0 | ADM-002 | Nuevo |
@@ -79,8 +80,8 @@ Los consume el front hoy. Cualquier cambio debe acordarse antes:
 |---|---|---|---|---|---|
 | BE-101 | **Jerarquía** Organización → Sucursal → Área de acceso → Punto de acceso, más Área de eventos (salón). Migración desde Tenant/Gym. | D-04, D-48 | P0 | Todo | Cambiar |
 | BE-102 | **Paquete de la organización**: límite de sucursales, modo y módulos habilitados. Discrepancias explícitas (paquete single con más de un gym), sin elegir uno al azar ni borrar datos. | 03-Validación | P0 | Paquete de un gimnasio | Nuevo |
-| BE-103 | **`POST /api/staff/gyms/`**: el owner crea una sucursal dentro de su límite. Organización resuelta en servidor, validación concurrente del límite, idempotencia (no duplicar si se repite) y errores por campo. | 03-Validación | P0 | Crear sucursal (vista previa lista) | Nuevo |
-| BE-104 | **`GET/PATCH /api/staff/gyms/{id}/`**: datos administrativos (dirección, contacto), horarios con **24/7 explícito** (booleano, no `00:00–23:59`) y horario nocturno, y **estado de configuración** (qué falta para operar). Creación atómica: no dejar una sucursal a medias si falla un horario. | 03-Validación | P0 | Ficha de configuración de sucursal | Nuevo |
+| BE-103 | **`POST /api/staff/gyms/`**: el owner crea una sucursal dentro de su límite. Organización resuelta en servidor, validación concurrente del límite, idempotencia (no duplicar si se repite) y errores por campo. | 03-Validación | P0 | Crear sucursal (contrato listo: `GymCreate`, 201 `StaffGym`, 400 `VALIDATION_ERROR`, 409 `GYM_LIMIT_REACHED`, header `Idempotency-Key`) | Nuevo |
+| BE-104 | **Guía de configuración inicial**: contrato listo en `openapi.yaml` (`GymSetup`: `GET .../setup/`, `POST .../setup/{step}/skip/`, `POST .../activate/`). El servidor calcula el estado de cada paso y si se puede activar (D-52). Obligatorios: `general`, `billing_policies`, `charge_concepts`, `plans`, `contract`, `payments` (omitible); `schedule` y `staff` son recomendados (`required: false`). **`GET/PATCH /api/staff/gyms/{id}/`**: datos administrativos (dirección, contacto), horarios con **24/7 explícito** (booleano, no `00:00–23:59`) y horario nocturno, y **estado de configuración** (qué falta para operar). Creación atómica: no dejar una sucursal a medias si falla un horario. | 03-Validación | P0 | Ficha de configuración de sucursal | Nuevo |
 | BE-105 | **Branding público por cadena** (nombre y logo) resuelto por dominio o slug, sin dar permisos. | 03-Validación | P1 | Login y encabezados | Nuevo |
 | BE-106 | **Personal**: invitar por correo (Clerk), asignar rol y sucursales, desactivar. Definir si hay varios owners por organización. | RN-03 | P0 | ADM-701 | Nuevo |
 | BE-107 | **Consola del superadmin**: organizaciones, invitación del owner, paquete y módulos, estado del servicio. | — | P1 | ADM-801 | Nuevo |
@@ -104,10 +105,12 @@ Los consume el front hoy. Cualquier cambio debe acordarse antes:
 |---|---|---|---|---|---|
 | BE-301 | **Conceptos de cobro** (CRUD, solo owner). El precio aplicado se guarda en cada cargo. Al cambiar un precio, aplicar a socios actuales o solo a altas nuevas. | RN-24, RN-66 | P0 | ADM-302 | Nuevo |
 | BE-302 | **Planes**: tipo mensual o por visitas, **cupo máximo** (ocupación con `select_for_update`), áreas y actividades permitidas, conceptos. Catálogo con `available`/`occupied`. | RN-41, RN-67, RN-68 | P0 | ADM-301, APP-101, APP-103 | Cambiar |
-| BE-303 | **Reglas de cobro por sucursal** (`BillingRules`), con los valores de Bellwort como valores por defecto. | 06 §2 | P0 | ADM-303 | Nuevo (⚠️ Cliente) |
+| BE-303 | **Calendario de cobro y reglas por plan** (D-56). Contrato listo: `GET/PUT /api/staff/gyms/{id}/billing-calendar/` (`attempt_days`, aplica desde el siguiente ciclo, motivo si ya existía) y `PlanBillingRules` dentro del plan (gracia después del último intento, anulación, reconexión, aviso, baja, plazo forzoso). Suspensión al fallar el último intento + gracia. Las políticas con nombre (`billing-policies/`) quedan obsoletas. | RN-17, RN-19, RN-21 | P0 | ADM-303 | Nuevo |
+| BE-311 | **Plan bloqueado y cambio de precio** (D-56, RN-24): `enrolled_count` > 0 bloquea PUT (409 `PLAN_LOCKED`); estados `draft`/`on_sale`/`retired` vía `PATCH offering/`; `POST/DELETE plans/{id}/price-changes/` con historial de precios, aplicación en la fecha (job), aviso a socios, excepción de plazo forzoso e impacto calculado. | RN-24 | P0 | ADM-301 | Nuevo |
+| BE-310 | **Días extra** (RN-84): venta de N días a una suscripción de pago único ya vencida, si su política lo permite. Corren desde el pago, sin máximo. Precio por día del plan, guardado en el cargo. | RN-84 | P1 | ADM, APP por definir | Nuevo |
 | BE-304 | **`POST /api/plans/{id}/quote/`**: desglose con prorrateo calculado en servidor. | RN-09 | P0 | APP-102 | Nuevo |
 | BE-305 | **Casos de reembolso** (vacíos por defecto). | RN-08 | P1 | ADM-305 | Nuevo (⚠️ Cliente) |
-| BE-306 | **Plazo forzoso y penalización** configurables una sola vez; cambios posteriores solo del superadmin con versión nueva. | RN-25, RN-26 | P1 | ADM-304, ADM-311 | Nuevo |
+| BE-306 | **Documentos legales por sucursal** (D-57). Contrato listo: `GET/POST staff/gyms/{id}/legal-documents/`, `PUT/DELETE .../{docId}/draft/`, `POST .../{docId}/publish/`. Versiones inmutables, un borrador por documento, auditoría con motivo, aceptaciones con versión exacta y evidencia (`Consent`). Privacidad: solicitud de nueva aceptación, correo y conteo separado (notificados, en línea, firmados en recepción, pendientes). Contrato ligado a cambio de precio (`PriceChange.contract_version`). Los checkouts abiertos conservan lo presentado. **PDF (D-58):** `POST .../{docId}/draft/file/` (multipart, solo PDF ≤ 10 MB, `sha256`, páginas, detección de escaneado, almacenamiento privado), `GET .../files/{fileId}/` con token; borrador `assisted` si lo sube el superadmin; publicar exige `file_confirmed`. | RN-10, RN-10 bis, RN-62 | P0 | ADM-311 | Nuevo |
 
 ## E4. Motor de cobros y Stripe
 
@@ -145,7 +148,7 @@ Los consume el front hoy. Cualquier cambio debe acordarse antes:
 
 | ID | Historia | RN / Dec. | Prio | Front | Estado |
 |---|---|---|---|---|---|
-| BE-601 | **Áreas de acceso** con horario semanal (24/7 explícito), puntos de acceso y relación plan ↔ área. Precargar las 14 áreas del anexo. | RN-41, RN-72 | P0 | ADM-306, APP-202 | Nuevo |
+| BE-601 | **Áreas de acceso** con horario semanal (24/7 explícito), puntos de acceso y relación plan ↔ área. Sin plantillas: el owner crea sus áreas desde cero (D-53). | RN-41, RN-72 | P0 | ADM-306, APP-202 | Nuevo |
 | BE-602 | **Cierres programados** con aviso mínimo de 48 h (emergencia con motivo) y compensación para cierres de más de 7 días. | RN-73, RN-74 | P1 | ADM-307 | Nuevo (⏳ compensación mensual) |
 | BE-603 | **Regla de acceso única** con códigos de motivo, usada por Mi acceso, emisión de QR y gateway. | RN-40 | P0 | APP-201 | Cambiar |
 | BE-604 | **QR firmado** (Ed25519) para socios e invitados. | RN-42, RN-43, RN-70 | P0 | APP-204 | Cambiar (⏳ T3/T4) |
@@ -162,7 +165,8 @@ Los consume el front hoy. Cualquier cambio debe acordarse antes:
 |---|---|---|---|---|---|
 | BE-701 | **Salones y actividades** (CRUD). | RN-75, RN-76 | P1 | ADM-401, ADM-402 | Nuevo |
 | BE-702 | **Series y sesiones**: generar sesiones hasta la fecha final, impedir empalmes (restricción de exclusión), editar o cancelar "solo esta" o "esta y las siguientes". | RN-77, RN-78 | P1 | ADM-403, ADM-404 | Nuevo |
-| BE-703 | **Reservas** atómicas por cupo, solo planes permitidos, apertura configurable, cancelación hasta el inicio. | RN-79 | P1 | APP-601 a APP-603, ADM-405 | Nuevo |
+| BE-703 | **Reservas** atómicas por cupo (sin sobrecupo con reservas simultáneas), solo planes permitidos, dentro de la ventana de la sucursal (BE-705); cancelar libera el lugar. Sucursal en preparación: rechazar reserva, inscripción, compra y acceso (D-64). | RN-79 | P1 | APP-601 a APP-603, ADM-405 | Nuevo |
+| BE-705 | **Tiempos de reserva por sucursal** (D-64). Contrato propuesto: `GET/PUT /api/staff/gyms/{id}/class-settings/` (`open_before`, `close_before`, `cancel_before` con valor y unidad; `null` = sin configurar; motivo si ya existía). Reglas: apertura de 1 h a 60 días; cierre menor que la apertura; cancelación de 0 a 7 días; reservar si `inicio − open_before ≤ ahora < inicio − close_before`; cancelar si `ahora < inicio − cancel_before`. Solo owner escribe. | RN-79 | P1 | ADM-406 | Nuevo |
 | BE-704 | **Avisos** de sesión cancelada y de cierres (correo y app). | RN-73, RN-78 | P1 | APP-604 | Nuevo (⏳ T6) |
 
 ## E8. Cobranza, facturación y reportes
@@ -193,4 +197,8 @@ Los consume el front hoy. Cualquier cambio debe acordarse antes:
 | T5 — WebSocket o MQTT con el gateway | BE-607, BE-608 |
 | T6 — Notificaciones | BE-704 |
 | D-51 — Stripe Connect | BE-408 |
-| Preguntas del cliente (`preguntas a cliente de membresias.md`) | Valores por defecto de BE-303, BE-502, BE-503, BE-506, BE-507, BE-508 |
+| Preguntas del cliente (`preguntas a cliente de membresias.md`) | Lo que Bellwort capture en BE-303, BE-502, BE-503, BE-506, BE-507, BE-508 |
+
+### Personal e invitaciones — D-59 (24 de noviembre de 2026)
+
+Frontend y contratos de demostración de ADM-701/702 en `modulos/personal`: correo, rol, sucursal única según paquete, límites 3/5/5, invitaciones de 3 días, detalle e historial, cambio de acceso y baja con motivo. Liga de aceptación con Clerk fuera del layout de staff. Sin horarios visibles ni transferencia. Backend y correo reales pendientes; ver [11](11-Personal-invitaciones-y-accesos-v1.md).

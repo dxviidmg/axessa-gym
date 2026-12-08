@@ -25,6 +25,12 @@ export function canEnterPortal(portal: Portal, role?: string): boolean {
   return true;
 }
 
+// Rutas que se abren sin sesión. La invitación de personal (docs/11) debe abrirse antes de
+// iniciar sesión: la propia página ofrece registrarse o entrar y regresa a la misma liga.
+export function isPublicPath(path: string): boolean {
+  return path === "/" || path === "/sign-in" || path.startsWith("/sign-in/") || path === "/admin/invitacion";
+}
+
 // Separación de navegación; la autorización real de cada operación pertenece a Django.
 export function pathAllowed(portal: Portal, path: string): boolean {
   if (portal === "legacy") return true;

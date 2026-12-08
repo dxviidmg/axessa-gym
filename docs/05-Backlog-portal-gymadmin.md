@@ -1,5 +1,8 @@
 # Backlog — portal-gymadmin (recepción, manager, owner, superadmin)
 
+> Actualización v1.2 (D-55): [Planes, cobros e invitados](09-Planes-cobros-e-invitados-v1.2.md). Prevalece sobre las propuestas previas de cambiar planes vendidos, mes calendario obligatorio, pérdida del invitado por saldo del titular o suspensión antes de agotar gracia. Frontend y mocks disponibles; endpoints nuevos siguen propuestos.
+> Actualización v1.3 (D-56): calendario de cobro de la sucursal, plan por pasos con botones ⓘ, estados borrador/en venta/ya no se ofrece y cambio de precio programado en `/admin/modulos/planes`. El módulo "Políticas de cobro" sale del menú.
+> Actualización D-57: [Contrato, privacidad y políticas](10-Contrato-privacidad-y-politicas-v1.md) implementado en front con mocks (ADM-311).
 **Base:** `00-Documento-maestro-reglas-de-negocio.md` v1.1 · **Fecha:** 17 de noviembre de 2026
 **Código:** `axessa-gym/app/admin/*`, `lib/staff.ts`
 
@@ -80,15 +83,15 @@ Reglas transversales (de `CLAUDE.md`):
 |---|---|---|---|---|---|
 | ADM-301 | **Planes**: nombre, tipo (mensual o por visitas: número de visitas y días de vigencia), **cupo máximo** (con ocupación actual), áreas de acceso y actividades permitidas, conceptos que aplican, activo o inactivo. | RN-41, RN-66 a RN-68, RN-76 | P0 | O | API |
 | ADM-302 | **Conceptos de cobro**: tipo, nombre, monto con IVA, recurrencia, momento del primer cobro, vigencia, planes y activo. Al cambiar un precio, elegir si aplica a los socios actuales o solo a las altas nuevas. | RN-24, RN-66 | P0 | O | API |
-| ADM-303 | **Reglas de cobro**: ventana (día de inicio y fin), reintentos, días de gracia, **número de fallas y modo de conteo** (mismo cargo o meses distintos), anular cargos al suspender, referencia de la ventana de reconexión, renovación (automática o plazo fijo), días de aviso, finalizar en mostrador sí/no, días hábiles de revocación y pases de invitado al mes. | RN-17 a RN-21, RN-27, RN-28, RN-61 a RN-64, RN-70 | P0 | O | API, ⚠️ valores Bellwort |
-| ADM-304 | **Plazo forzoso y penalización**: el owner los configura una sola vez; después quedan de solo lectura con la nota "solo el superadmin puede cambiarlos". | RN-25, RN-26 | P1 | O | API |
+| ADM-303 | ✅ *(rehecha por D-54: **Políticas de cobro** en `/admin/modulos/politicas`, ver seguimiento)* **Reglas de cobro**: ventana (día de inicio y fin), reintentos, días de gracia, **número de fallas y modo de conteo** (mismo cargo o meses distintos), anular cargos al suspender, referencia de la ventana de reconexión, renovación (automática o plazo fijo), días de aviso, finalizar en mostrador sí/no, días hábiles de revocación y pases de invitado al mes. | RN-17 a RN-21, RN-27, RN-28, RN-61 a RN-64, RN-70 | P0 | O | API, ⚠️ valores Bellwort |
+| ADM-304 | *(D-54: ahora es parte de cada política recurrente)* **Plazo forzoso y penalización**: el owner los configura una sola vez; después quedan de solo lectura con la nota "solo el superadmin puede cambiarlos". | RN-25, RN-26 | P1 | O | API |
 | ADM-305 | **Casos de reembolso**: tabla de caso, conceptos, porcentaje, plazo y rol que autoriza. Vacía por defecto (sin reembolsos). | RN-08 | P1 | O | API, ⚠️ casos |
-| ADM-306 | **Áreas de acceso**: nombre, horario por día de la semana (incluido 24 h), puntos de acceso asignados. Precargar las 14 áreas del anexo de Bellwort. | RN-72 | P0 | O | API |
+| ADM-306 | **Áreas de acceso**: nombre, horario por día de la semana (incluido 24 h), puntos de acceso asignados. Empieza en blanco, sin plantillas (D-53). | RN-72 | P0 | O | API |
 | ADM-307 | **Cierres programados**: área o sucursal, fechas, motivo. Valida el aviso mínimo de 48 h, avisa a los socios y marca si el cierre supera 7 días (compensación automática). | RN-73, RN-74 | P1 | O, M | API, T6 |
 | ADM-308 | **Catálogo de motivos**: rechazo de identidad (ya existe), rescisión (anexo) y apertura remota o entrada manual. | RN-16, RN-65 | P1 | O | API |
 | ADM-309 | ⏳ **Pendiente de decisión (D-51).** Conectar Stripe (Connect) y ver el estado de la cuenta conectada. No implementar hasta decidir entre Connect y la integración actual. | RN-56 | — | O, S | Decisión |
 | ADM-310 | **Inventario de tarjetas MIFARE** y precio de la tarjeta perdida. | RN-01, RN-39 | P2 | O | API |
-| ADM-311 | **Contrato y anexo**: ver la versión vigente; publicar una nueva versión solo el superadmin. | RN-10, RN-26 | P1 | O (ver), S | API |
+| ADM-311 | ✅ *(D-57, front con mocks)* **Contrato, aviso de privacidad y políticas** en `/admin/modulos/contratos`: obligatorios y políticas, versión vigente, borrador, historial con texto, preparar → vista previa → publicar con motivo, solicitud de nueva aceptación de privacidad (publicado vs. pendientes de aceptar) y contrato ligado a cambios de precio. Carga en PDF o por secciones, visor del PDF con token, aviso de escaneado, confirmación del archivo al publicar y "Subir PDF como asistencia" para superadmin (D-58). Reglamento y políticas se agregan con nombre y PDF en un solo paso (owner, o superadmin como asistencia). Publica el owner. | RN-10, RN-10 bis, RN-62 | P0 | O, S (ver) | API |
 
 ## E4. Clases
 
@@ -99,6 +102,7 @@ Reglas transversales (de `CLAUDE.md`):
 | ADM-403 | **Calendario semanal del salón**: crear una sesión eligiendo actividad, día y hora, y la repetición (**una sola vez** o **cada semana**, con días marcados y fecha final). Impide empalmes en el mismo salón. | RN-77 | P1 | M, O | API |
 | ADM-404 | **Editar o cancelar** una sesión preguntando "¿Solo esta o esta y las siguientes?". Al cancelar con reservas, avisa a los reservados. | RN-78 | P1 | M, O | API, T6 |
 | ADM-405 | **Lista de reservados** por sesión, para recepción. | RN-79 | P1 | R, M, O | API |
+| ADM-406 | **Tiempos de reserva de la sucursal** (D-64): abrir reservas, cerrar reservas y límite para cancelar, iguales para todas las clases; sin valores precargados. Contrato: `GET/PUT staff/gyms/{id}/class-settings/`. | RN-79 | P1 | O | API |
 
 ## E5. Cobranza
 
@@ -130,7 +134,7 @@ Reglas transversales (de `CLAUDE.md`):
 |---|---|---|---|---|---|
 | ADM-801 | **Organizaciones**: alta, sucursales y estado del servicio. | 2 | P0 | S | API |
 | ADM-802 | **Gateways y dispositivos**: alta, puntos de acceso, última conexión, edad de la copia local y alertas. | RN-45 a RN-47 | P1 | S | API, T3, T5 |
-| ADM-803 | **Versiones de contrato**: publicar un contrato o anexo nuevo y cambiar el plazo forzoso o la penalización (solo para las altas nuevas). | RN-26 | P1 | S | API |
+| ADM-803 | *(Sustituida por D-57: el superadmin ya no publica contratos; el plazo y la penalización viven en el plan.)* | — | — | — | — |
 
 ---
 
@@ -155,7 +159,7 @@ Horarios 24/7: implementada la opción «Abierto las 24 horas, todos los días»
 
 Respuesta de creación requerida: identificador real, datos normalizados y estado. Errores esperados: validación por campo, sesión expirada, rol sin permiso, límite alcanzado y fallo de servidor. No reintentar automáticamente un POST incierto: definir idempotencia/consulta de resultado. El alta del owner dentro de su tenant corresponde a la decisión reciente del producto; los documentos antiguos del backend reservaban el alta de gyms al superadmin y deben actualizarse junto con los permisos.
 
-Próxima integración: sustituir Finalizar vista previa por Crear sucursal únicamente cuando el contrato esté confirmado; navegar al detalle con configuración pendiente solo tras respuesta exitosa. Nunca presentar una vista previa como sucursal guardada.
+Actualización (contract-first): "Crear sucursal" ya llama a `POST /api/staff/gyms/` (contrato `GymCreate` en `docs/api/openapi.yaml`) con `Idempotency-Key` por intento. Solo tras 201 navega a `/admin/gimnasios/{id}`, con recarga completa para que `/api/me/` incluya la sucursal, y ahí aparece la guía "Prepara tu gimnasio". Errores: 400 por campo, 409 límite del paquete, 404/405 "aún no disponible en el servidor". Con mocks, la sucursal se guarda en el navegador por escenario y se borra con "Reiniciar datos simulados".
 
 ### Secuencia general
 
@@ -173,7 +177,7 @@ Diseño: encabezado de sucursal, indicadores reales, navegación de configuraci�
 | Personal | Listado por sucursal, invitación, rol y asignaciones; permisos y alcance en servidor. |
 | Áreas/accesos | CRUD de áreas/puntos y asociación de dispositivos; estado y autorización de apertura remota por separado. |
 | Cobros/reglas | Confirmar contrato vigente de configuración y Stripe Connect; existe staff/tenant/stripe/ en el backend revisado, pero no se asume compatible con las reglas nuevas. |
-| Marca | Lectura/edición de branding de cadena y política de personalización por sucursal. |
+| Marca | Lectura/edición de branding de cadena y política de personalización por sucursal. Colores del portal: propuesta `GET/PUT staff/brand/` (docs/16 §10; front y mock listos). Nombre y logotipo pendientes. |
 | Estado de configuración | Respuesta del servidor con requisitos satisfechos/pendientes y elegibilidad de activación. No calcular avance ficticio a partir de formularios sin guardar. |
 
 1. **E0** (base), **E3** (Planes, Conceptos, Reglas de cobro y Áreas) y **E7** (Personal). Stripe Connect (ADM-309) queda pendiente de decisión. Sin esta configuración no se puede vender.
@@ -213,7 +217,7 @@ Implementado en el front; **depende de que `GET /api/me/` devuelva `tenant`** co
 | Destino al entrar | `admin-home.tsx` | Single → `/admin/gimnasios/{id}` o `/admin/gimnasios/nuevo`. Multi o unknown → listado. Invalid → aviso, sin redirigir. |
 | Navegación | `shell.tsx` | En single se oculta "Gimnasios" y aparece "Mi gimnasio" (o "Configurar mi primer gimnasio"). |
 | Listado abierto por URL | `gimnasios/gym-experience-guard.tsx` | En single redirige al destino; en unknown o invalid muestra el aviso. |
-| Botón "Crear sucursal" | `gimnasios/create-gym-link.tsx` | Con paquete confirmado, solo si `canCreate`. En unknown se conserva (la creación sigue siendo vista previa sin guardar). |
+| Botón "Crear sucursal" | `gimnasios/create-gym-link.tsx` | Con paquete confirmado, solo si `canCreate`. En unknown se conserva; el servidor valida el límite al crear (409). |
 | Página de creación | `gimnasios/nuevo/create-gym.tsx` | Bloqueada si el paquete no permite crear. En single sin gym: título "Configura tu gimnasio" y sin enlaces al listado. |
 | Configuración del gym | `gimnasios/[id]/gym-settings.tsx` | En single se ocultan los enlaces "Todos los gimnasios". |
 | Pruebas | `tests/gym-experience.test.cjs` | Single con cero y un gym, discrepancias, multi con y sin límite, valores inválidos. |
@@ -245,3 +249,80 @@ Los módulos definidos en `lib/admin-modules.ts` ya son navegables:
 Pruebas agregadas: `tests/admin-modules.test.cjs` (ids únicos, visibilidad por rol, orden de grupos, validaciones). Se agregó `npm test` y se permitió `require()` en `tests/**/*.cjs` en ESLint.
 
 Pendientes de lint que ya existían antes de este bloque (no introducidos aquí): `setState` dentro de `useEffect` en `shell.tsx`, `members-list.tsx`, `verificaciones/queue.tsx`, `gym-view.tsx` y `access.tsx`; `Date.now()` en render en `access.tsx`; `window.location.assign` en `staff-api.ts`.
+
+### Guía de configuración inicial (22 de noviembre de 2026)
+
+Implementada en `app/admin/(portal)/gimnasios/[id]/setup-guide.tsx`, en el Resumen de la sucursal, contra los mocks de `GET /api/staff/gyms/{id}/setup/` (D-52, RN-82):
+
+- Avance de pasos obligatorios, botón al siguiente paso y estado de cada paso (pendiente, completo, por revisar, omitido, lo configura Axessa).
+- Cada paso lleva a su módulo (`/admin/modulos/{id}?gym=`) o a la sección de la ficha.
+- Pagos: "Volver a verificar" (las llaves se cargan en Django) y "Omitir por ahora" con motivo.
+- "Activar sucursal" solo cuando el servidor responde `can_activate`, con confirmación; 409 `SETUP_INCOMPLETE` se muestra al owner.
+- La tarjeta "Estado de configuración" ya muestra Borrador o Activa con el avance real.
+- Orden: obligatorios 1–6 (datos generales, reglas de cobro, conceptos, planes, contrato, pagos); recomendados: 7 personal y 8 horarios y áreas; 9 lectores, a cargo de Axessa. Horarios y áreas dejó de ser obligatorio.
+
+Pendiente: que los pasos guarden datos de verdad (hoy los módulos son vista previa) y el contrato de cada paso.
+
+### Políticas de cobro (22 de noviembre de 2026, D-54)
+
+Pantalla propia en `app/admin/(portal)/modulos/[id]/billing-policies.tsx` (módulo `politicas`, reemplaza a `reglas`), conectada al contrato `GET/POST /api/staff/gyms/{id}/billing-policies/` y `PUT .../{policy_id}/` con mocks:
+
+- Lista con tipo, versión, resumen y cuántos planes la usan. Estado vacío "Aún no tienes políticas de cobro".
+- Formulario en blanco. Primero el **tipo de cobro**; solo se muestran sus campos. Opciones con texto para el owner (nada de `same_charge` ni `calendar_year` en pantalla).
+- Recurrente: cobro mensual, si el pago falla, reconexión, baja y plazo forzoso opcional. Pago único: vigencia y días extra.
+- Editar pide motivo y guarda la versión N+1; el tipo no se cambia.
+- La guía marca "Políticas de cobro" completo cuando la sucursal tiene al menos una (en el mock; en real lo calcula el servidor).
+- Validaciones en `lib/billing-policies.ts` (`tests/billing-policies.test.cjs`).
+
+Pendiente: en **Planes**, elegir la política (y validar compatibilidad con los conceptos), invitados por mes y precio por día extra (hoy campos de vista previa); pantalla de configuración de la sucursal para aviso de cierres, compensación y apertura de reservas; venta de días extra en recepción y en la app.
+
+### Personal e invitaciones — D-59 (24 de noviembre de 2026)
+
+Frontend y contratos de demostración de ADM-701/702 en `modulos/personal`: correo, rol, sucursal única según paquete, límites 3/5/5, invitaciones de 3 días, detalle e historial, cambio de acceso y baja con motivo. Liga de aceptación con Clerk fuera del layout de staff. Sin horarios visibles ni transferencia. Backend y correo reales pendientes; ver [11](11-Personal-invitaciones-y-accesos-v1.md).
+
+### Navegación por sucursal — D-60 (24 de noviembre de 2026)
+
+Un solo menú por contexto (docs/12 §8): sucursal en `/admin/s/{id}/…` con Operar, Configurar y Reportes; organización en `/admin/organizacion/…`; "Toda la cadena" en `/admin/cadena` con selector en la barra superior para owner de varias sucursales y superadmin. Las rutas anteriores de `/admin/modulos/*` redirigen a su sección. Pendiente: Inicio por rol, comparativo de reportes y copiar configuración.
+
+### Cobros sueltos y reembolsos — D-61 (25 de noviembre de 2026)
+
+Pestañas de Planes y cobros reescritas para el owner: cobros sueltos solo con tarjeta perdida u otro (lo del plan se queda en el plan, con enlace), y reembolsos con porcentaje por cobro, plazo desde el pago en días naturales o hábiles, quién autoriza y aviso de que el caso entra al contrato (enlace a Documentos). Pendiente de backend: `charge-concepts` y `refund-cases`.
+
+### Clases, salones, actividades y áreas — D-62 (25 de noviembre de 2026)
+
+Agenda de clases con requisitos visibles (salón y actividad), selección desde listas, hora de fin y cupo calculados, validación de aforo, horario del salón y empalmes, repetición semanal con resumen y cancelación con alcance y motivo (`lib/class-schedule.ts`, pruebas en `tests/class-schedule.test.cjs`). Salones con horario desde–hasta; actividades con quién puede reservar; áreas con horario en tres modos y planes que pueden entrar. Tarjetas en Operar › Accesos. Pendiente de backend: rooms, activities, session-series, sessions, reservations y access-areas; horario de salón por día.
+
+### Menú Operar — D-63 (25 de noviembre de 2026)
+
+Socios junta la lista, Por verificar y el Alta de socio (botón, no menú). Accesos pasa a Bitácora de accesos y Cobranza a Estado de cuenta. Pendiente: rediseñar la bitácora (filtros por fecha, resultado y área; detalle del rechazo) y el estado de cuenta con datos reales de la API.
+
+### D-64 — ajustes aprobados, pendientes de implementación (25 de noviembre de 2026)
+
+Fuente: [13 · Clases, reservas y sucursales](13-Clases-reservas-y-sucursales-v1.md).
+
+- Asistencia de superadmin desde `console.` con contexto y carga de sucursales autorizadas.
+- Borrador: configuración disponible al staff autorizado; acciones de GymPartner bloqueadas.
+- Salones y actividades vacíos, aforo máximo obligatorio, sin lista de espera.
+- Estados iguales para todas las sucursales: Programada, Cancelada y Concluida. Automatización de conclusión por confirmar.
+- Tres tiempos configurables por sucursal, iguales para sus clases: apertura de reservas, cierre de reservas y límite de cancelación.
+- Cancelar reserva libera lugar, disponible para otra persona mientras la ventana siga abierta.
+- Confirmar endpoints, persistencia, validaciones y pruebas antes de marcar completado.
+
+### Datos simulados por modo (25 de noviembre de 2026)
+
+Los mocks muestran datos coherentes con el modo del owner y el estado de cada sucursal (doc 08, "Datos simulados según el modo"): una sucursal en operación con socios, pagos, accesos y clases; una en preparación vacía. Socios y verificación ya tienen simulador. Sigue pendiente pasar a contrato (OpenAPI) las pantallas en vista previa: áreas, cierres, motivos, cobros sueltos, reembolsos, bitácora, tarjetas, estado de cuenta, salones, actividades, sesiones, reportes y auditoría.
+
+### Modo demo local sin Clerk — etapa 1 (26 de noviembre de 2026)
+
+`npm run dev:demo` → `/demo`: propietario de una o varias sucursales, gerente, recepción y superadmin con datos simulados, sin Clerk ni backend. Detalle y pendientes en [14](14-Modo-demo-local-sin-Clerk-v1.md) §12.
+
+
+Ajuste 26/11/2026: gerente consulta Planes sin editar; recepción consulta estados individuales en Socios, sin Estado de cuenta. Implementación y pendientes de revisión: [doc 12, ajuste de permisos](12-Navegacion-sucursal-y-cadena-v1.md).
+
+### Revisión de navegación — ajustes (26 de noviembre de 2026)
+
+Implementados los ajustes pendientes del doc 12 ("Ajuste de permisos y revisión visual"): Socios en móvil sin desborde, aviso de la demo sin tapar la barra lateral, "Ver pendientes" filtrado de verdad, Inicio por rol con origen de cada indicador, asistencia del superadmin con organización y alcance, y docs 06/13 conciliados.
+
+### Acciones y filtros duplicados — doc 15 (27 de noviembre de 2026)
+
+DUP-01 a DUP-06 implementados: Socios (Directorio, Validación de identidad, Estado de pagos y Nueva inscripción), selector de estado de identidad, una sola acción de mostrador, una sola acción de crear en vacío, "Ver planes" y editor de documentos con "Cerrar edición" / "Eliminar borrador".

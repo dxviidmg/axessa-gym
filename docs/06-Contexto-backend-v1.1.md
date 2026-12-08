@@ -1,5 +1,6 @@
 # Contexto para backend — Cambios de la versión 1.1
 
+> Actualización v1.2 (D-55): [Planes, cobros e invitados](09-Planes-cobros-e-invitados-v1.2.md). Prevalece sobre las propuestas previas de cambiar planes vendidos, mes calendario obligatorio, pérdida del invitado por saldo del titular o suspensión antes de agotar gracia. Frontend y mocks disponibles; endpoints nuevos siguen propuestos.
 **Para:** desarrollo backend (Django, `axessa_gym`)
 **Fecha:** 18 de noviembre de 2026
 **Fuente de verdad:** `00-Documento-maestro-reglas-de-negocio.md` v1.1. Las reglas se citan como **RN-xx**. Las tareas del front que dependen de esto están en `04-Backlog-app-gympartner.md` y `05-Backlog-portal-gymadmin.md`.
@@ -28,7 +29,7 @@ Varias reglas **todavía dependen de respuestas del cliente** (marcadas con ⚠�
 ## 1. Principios que no cambian
 
 1. **Toda la lógica vive en el backend.** El front no calcula montos, prorrateos ni si alguien puede entrar: muestra lo que responde la API.
-2. **Si una regla depende del cliente, se programa como configuración** (⚙️), con el valor de Bellwort como valor por defecto. No se fija en el código.
+2. **Si una regla depende del cliente, se programa como configuración** (⚙️), sin valores precargados: una sucursal nueva empieza en blanco y el owner captura todo (D-53). No se fija en el código.
 3. **Los estados son fijos en el código; sus reglas son configurables.** El owner no inventa estados.
 4. **Toda acción sensible requiere motivo y va a auditoría** (RN-02).
 5. **Los movimientos financieros y los check-ins nunca se borran** (RN-55, RN-59).
@@ -39,7 +40,11 @@ Varias reglas **todavía dependen de respuestas del cliente** (marcadas con ⚠�
 
 ## 2. Configuración por sucursal (`BillingRules`)
 
+> **Cambia con D-54 (22 de noviembre de 2026).** Estos campos ya no son un registro único de la sucursal. Los de cobro (ventana, reintentos, gracia, fallas, conteo, anulación, reconexión, aviso, baja en mostrador, plazo forzoso y penalización) viven en cada **política de cobro** (`BillingPolicy`, versionada) que usa cada plan; las de pago único añaden vigencia y días extra (RN-83, RN-84). `guest_passes_per_month` pasa al plan; `closure_notice_hours`, `compensation_after_days` y `reservation_open_days` quedan en la sucursal; `revocation_business_days` en el contrato. El contrato está en `docs/api/openapi.yaml`. La tabla sigue sirviendo como referencia de cada campo.
+
 Es el modelo central de esta versión. Casi todas las reglas nuevas leen de aquí. Lo edita el owner (ADM-303). Algunos campos son de solo lectura para el owner después de configurarlos (RN-26).
+
+**Empieza en blanco (D-53):** una sucursal nueva no tiene reglas y no puede activarse hasta que el owner las capture. La columna "Valor Bellwort" es lo que se capturará para ese cliente, no un valor por defecto del sistema.
 
 | Campo | Qué controla | Valor Bellwort | Estado |
 |---|---|---|---|
@@ -59,7 +64,7 @@ Es el modelo central de esta versión. Casi todas las reglas nuevas leen de aqu�
 | `guest_passes_per_month` | Pases de invitado al mes (RN-70) | 2 | Confirmado (anexo) |
 | `closure_notice_hours` | Aviso mínimo de cierres (RN-73) | 48 | Confirmado (anexo) |
 | `compensation_after_days` | Días de cierre continuo a partir de los cuales se compensa (RN-74) | 7 | Confirmado (anexo) |
-| `reservation_open_days` | Con cuántos días se abren las reservas (RN-79) | — | Por definir con producto |
+| `reservation_open_days` | ~~Con cuántos días se abren las reservas~~ → **D-64:** tres tiempos por sucursal (`ClassSettings`: abrir, cerrar y límite para cancelar) | — | Aprobado el modelo; unidades y límites **propuestos** (doc 13 §7) |
 
 `term_months`, `penalty_*` y la versión del contrato los fija el owner **una sola vez**. Después solo los cambia el superadmin, y cada cambio crea un `ContractVersion` nuevo que solo aplica a las altas nuevas (RN-26). Cada `Subscription` guarda la versión que aceptó, incluido el anexo (RN-10).
 
@@ -343,7 +348,7 @@ Gym ─┬─ AccessArea (nombre, horario semanal) ─── AccessPoint (lector
      └─ Plan ─┘
 ```
 
-- **Horario semanal por área:** rangos por día de la semana, con soporte para 24 h. Bellwort: gym 24 h. Gym al aire libre, business center, rooftop, vapor, sauna, baño japonés, alberca de descanso, recovery y salón sensorial de **9:00 a 22:00, todos los días**. Precargar las 14 áreas del anexo.
+- **Horario semanal por área:** rangos por día de la semana, con soporte para 24 h. Bellwort: gym 24 h. Gym al aire libre, business center, rooftop, vapor, sauna, baño japonés, alberca de descanso, recovery y salón sensorial de **9:00 a 22:00, todos los días** (referencia para capturar a Bellwort; el sistema no precarga áreas, D-53).
 - Un área puede **no tener lector**. Existe por contrato y por horario.
 - **Reemplaza** la validación de horario por sucursal (`GymHours`): ahora se valida el horario del **área del punto de acceso**.
 
@@ -407,7 +412,7 @@ Para "Mi acceso", devolver además el detalle útil: la fecha de fin de acceso s
 | `EventRoom` | Sucursal, nombre, **aforo**, horario disponible |
 | `Activity` | Nombre, instructor, duración, **cupo** (≤ aforo del salón donde se programe), planes permitidos (con la opción "todos") |
 | `SessionSeries` | Actividad, salón, hora de inicio, repetición (`once` o `weekly`), días de la semana, fecha de inicio y **fecha final** (obligatoria; con un máximo razonable, por ejemplo 12 meses) |
-| `ClassSession` | Serie, fecha, inicio, fin, cupo, estado (`scheduled` / `canceled`) |
+| `ClassSession` | Serie, fecha, inicio, fin, cupo, estado (`scheduled` / `canceled` / `concluded`, D-64; la conclusión automática al terminar es **propuesta**) |
 | `Reservation` | Sesión, socio, estado (`confirmed`, `canceled_by_member`, `class_canceled`) |
 
 ### Reglas
@@ -420,7 +425,7 @@ Para "Mi acceso", devolver además el detalle útil: la fecha de fin de acceso s
   - Al cancelar una sesión con reservas, esas reservas pasan a `class_canceled` y se notifica a los socios.
 - **Reservar** (RN-79):
   - Solo socios cuyo plan esté en los planes permitidos de la actividad y cuya suscripción esté en un estado con acceso. Los invitados no reservan.
-  - Las reservas se abren `reservation_open_days` antes de la sesión y se pueden cancelar hasta la hora de inicio.
+  - **D-64:** la reserva se abre y se cierra, y la cancelación se permite, según los tres tiempos de la sucursal (`ClassSettings`); ya no "hasta la hora de inicio". Cancelar libera el lugar. Límites numéricos y fórmula de corte: **propuesta** en doc 13 §7 y en el contrato.
   - El cupo se controla de forma atómica: bloquear la sesión, contar las reservas confirmadas y rechazar con `CLASS_FULL`.
   - Sin sanciones ni lista de espera. **La reserva no se liga al acceso** ni garantiza la clase.
 - Roles: el owner crea salones y actividades; manager y owner programan; recepción ve la lista de reservados.
@@ -513,9 +518,9 @@ Lista orientativa, agrupada por las historias de los backlogs. Los nombres son u
 
 ---
 
-## 18. Pendientes del cliente que afectan valores por defecto
+## 18. Pendientes del cliente que afectan la configuración de Bellwort
 
-Ver `preguntas a cliente de membresias.md`. Programar todo como configuración. Solo cambian los valores de Bellwort.
+Ver `preguntas a cliente de membresias.md`. Programar todo como configuración, sin valores precargados (D-53). Solo cambia lo que capture Bellwort.
 
 | # | Pendiente | Campo afectado |
 |---|---|---|

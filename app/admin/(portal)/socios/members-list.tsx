@@ -1,36 +1,60 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock, XCircle } from "lucide-react";
 
 import { type StaffMember, useStaffApi } from "../../staff-api";
 import { useStaff } from "../shell";
+import { rememberDirectory } from "../branches";
+import { SearchField, StatusBadge } from "../../ui";
 
 type Filter = "all" | "pending" | "verified" | "rejected";
 
+// Filtro del directorio (doc 15, DUP-01): un selector con etiqueta, no botones que se confundan con pestañas.
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all", label: "Todos" },
-  { key: "pending", label: "Primera visita pendiente" },
-  { key: "verified", label: "Validados" },
-  { key: "rejected", label: "Rechazados" },
+  { key: "all", label: "Todos los estados" },
+  { key: "pending", label: "Pendiente de validar" },
+  { key: "verified", label: "Validado" },
+  { key: "rejected", label: "Rechazado" },
 ];
 
 export const normalize = (text: string) =>
   text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
-export default function MembersList() {
+// `gymId`: la sucursal del contexto (/admin/s/{id}/…). Sin él se elige aquí (rutas anteriores).
+export default function MembersList({ gymId: fixed }: { gymId?: number } = {}) {
   const { staff } = useStaff();
   const api = useStaffApi();
   const requested = Number(useSearchParams().get("gym"));
   const [gymId, setGymId] = useState(
-    staff.gyms.find((g) => g.id === requested)?.id ?? staff.gyms[0]?.id,
+    fixed ?? staff.gyms.find((g) => g.id === requested)?.id ?? staff.gyms[0]?.id,
   );
   const [members, setMembers] = useState<StaffMember[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
+  // ?estado=pending|verified|rejected abre la lista ya filtrada (p. ej. "Ver pendientes").
+  const params = useSearchParams();
+  const initialFilter = params.get("estado");
+  const [filter, setFilterState] = useState<Filter>(FILTERS.some((f) => f.key === initialFilter) ? (initialFilter as Filter) : "all");
+  const [query, setQueryState] = useState(params.get("q") ?? "");
+  const router = useRouter();
+  const pathname = usePathname();
+  // NAV-04 (doc 15): búsqueda y filtro viven en la URL; así se conservan al volver de una ficha,
+  // al recargar o al cambiar de sucursal (el filtro), sin depender del estado de la pantalla.
+  const directoryUrl = (f: Filter, q: string) => {
+    const next = new URLSearchParams();
+    if (f !== "all") next.set("estado", f);
+    if (q.trim()) next.set("q", q.trim());
+    return `${pathname}${next.size ? `?${next}` : ""}`;
+  };
+  const setFilter = (f: Filter) => {
+    setFilterState(f);
+    if (fixed) router.replace(directoryUrl(f, query), { scroll: false });
+  };
+  const setQuery = (q: string) => {
+    setQueryState(q);
+    if (fixed) router.replace(directoryUrl(filter, q), { scroll: false });
+  };
 
   useEffect(() => {
     if (gymId === undefined) return;
@@ -68,7 +92,7 @@ export default function MembersList() {
 
   return (
     <div className="grid max-w-3xl gap-5">
-      {staff.gyms.length > 1 && (
+      {!fixed && staff.gyms.length > 1 && (
         <div className="grid gap-2">
           <label htmlFor="gym" className="label">
             Gimnasio
@@ -88,33 +112,20 @@ export default function MembersList() {
         </div>
       )}
 
-      <div className="grid gap-2">
-        <label htmlFor="search" className="label">
-          Buscar socio
-        </label>
-        <input
-          id="search"
-          type="search"
-          className="input"
-          placeholder="Nombre, correo, teléfono o número"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
+      <SearchField id="search" label="Buscar socio" value={query} onChange={setQuery} placeholder="Nombre, correo, teléfono o número" />
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
-        {FILTERS.map(({ key, label }) => (
-          <button
-            key={key}
-            type="button"
-            className={filter === key ? "primary" : "secondary"}
-            aria-pressed={filter === key}
-            onClick={() => setFilter(key)}
-          >
-            {label}
-            {members && <span className="tabular-nums">({count(key)})</span>}
-          </button>
-        ))}
+      <div className="grid gap-2">
+        <label htmlFor="identity-filter" className="label">
+          Estado de identidad
+        </label>
+        <select id="identity-filter" className="input" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+          {FILTERS.map(({ key, label }) => (
+            <option key={key} value={key}>
+              {label}
+              {members ? ` (${count(key)})` : ""}
+            </option>
+          ))}
+        </select>
       </div>
 
       {error && (
@@ -134,25 +145,20 @@ export default function MembersList() {
       <ul className="grid gap-2" aria-live="polite">
         {visible.map((m) => (
           <li key={m.member_id}>
-            <Link href={`/admin/socios/${m.member_id}`} className="row">
+            <Link href={`/admin/socios/${m.member_id}`} className="row" onClick={() => rememberDirectory(directoryUrl(filter, query))}>
               <span className="min-w-0">
                 <span className="block truncate font-bold">{m.name || m.email}</span>
                 <span className="caption block truncate">
                   B-{m.member_id} · {m.email}
                 </span>
               </span>
+              {/* Estado de identidad (no de pago): verde validado, ámbar pendiente, rojo rechazado. */}
               {m.verification_status === "verified" ? (
-                <span className="badge">
-                  <CheckCircle2 size={14} aria-hidden /> Validado
-                </span>
+                <StatusBadge tone="success">Identidad validada</StatusBadge>
               ) : m.verification_status === "rejected" ? (
-                <span className="badge">
-                  <XCircle size={14} aria-hidden /> Rechazado
-                </span>
+                <StatusBadge tone="error">Rechazado</StatusBadge>
               ) : (
-                <span className="badge">
-                  <Clock size={14} aria-hidden /> Pendiente
-                </span>
+                <StatusBadge tone="warning">Por validar</StatusBadge>
               )}
             </Link>
           </li>

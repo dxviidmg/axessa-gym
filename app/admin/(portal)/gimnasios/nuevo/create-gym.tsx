@@ -3,33 +3,77 @@
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Building2, Check, Clock3, MapPin } from "lucide-react";
+import type { ApiError, GymCreate, StaffGym } from "@/lib/api/types";
+import { useStaffApi } from "../../../staff-api";
 import { useGymExperience, useStaff } from "../../shell";
 
 const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 const STEPS = ["Datos de la sucursal", "Horarios", "Revisión"];
 const INITIAL = { name: "", phone: "", street: "", number: "", neighborhood: "", postalCode: "", city: "", state: "" };
 const FIELDS = [
-  ["name", "Nombre de la sucursal", "Ej. BWellness Centro"],
+  ["name", "Nombre de la sucursal", "Ej. Sucursal Centro"],
   ["phone", "Teléfono de contacto", "10 dígitos"],
   ["street", "Calle", "Nombre de la calle"], ["number", "Número exterior", "Ej. 120 o S/N"],
   ["neighborhood", "Colonia", "Colonia"], ["postalCode", "Código postal", "5 dígitos"],
   ["city", "Ciudad", "Ciudad"], ["state", "Estado", "Estado"],
 ] as const;
 
+// Arma el cuerpo de POST /api/staff/gyms/ (GymCreate en docs/api/openapi.yaml).
+function toRequest(data: typeof INITIAL, hours: { closed: boolean; opens: string; closes: string }[], open24Hours: boolean): GymCreate {
+  return {
+    name: data.name.trim(),
+    phone: data.phone,
+    address: { street: data.street.trim(), number: data.number.trim(), neighborhood: data.neighborhood.trim(), postal_code: data.postalCode, city: data.city.trim(), state: data.state.trim() },
+    timezone: "America/Mexico_City",
+    schedule: open24Hours
+      ? { open_24h: true, days: [] }
+      : { open_24h: false, days: hours.map((day, index) => ({ weekday: index + 1, closed: day.closed, opens: day.closed ? null : day.opens, closes: day.closed ? null : day.closes })) },
+  };
+}
+
+function createError(status: number, body: ApiError | null): string {
+  if (status === 404 || status === 405) return "La creación de sucursales aún no está disponible en el servidor.";
+  const fields = body?.detail && typeof body.detail === "object" ? (body.detail as { fields?: Record<string, string> }).fields : undefined;
+  if (fields) return [body?.message, ...Object.values(fields)].filter(Boolean).join(" ");
+  return body?.message ?? "No pudimos crear la sucursal. Intenta de nuevo.";
+}
+
 export default function CreateGym() {
   const { staff } = useStaff();
+  const api = useStaffApi();
   const experience = useGymExperience();
   const single = experience?.mode === "single";
   const blocked = experience !== null && experience.mode !== "unknown" && !experience.canCreate;
-  const back = single && experience ? experience.home : "/admin/gimnasios";
+  const back = single && experience ? experience.home : "/admin/cadena";
   const [step, setStep] = useState(0);
   const [data, setData] = useState(INITIAL);
   const [hours, setHours] = useState(DAYS.map((day, i) => ({ day, closed: i === 6, opens: "06:00", closes: "22:00" })));
   const [open24Hours, setOpen24Hours] = useState(false);
   const [error, setError] = useState("");
-  const [previewed, setPreviewed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // Una llave por intento de creación: si se reenvía (doble clic, red lenta), el servidor no duplica.
+  const idempotencyKey = useRef<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const go = (next: number) => { setError(""); setStep(next); requestAnimationFrame(() => heading.current?.focus()); };
+  const create = async () => {
+    idempotencyKey.current ??= crypto.randomUUID();
+    setSaving(true);
+    setError("");
+    try {
+      const { res, body } = await api<StaffGym & ApiError>("staff/gyms/", {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey.current },
+        body: JSON.stringify(toRequest(data, hours, open24Hours)),
+      });
+      // Recarga completa: el shell vuelve a pedir /api/me/ y ve la sucursal nueva en borrador.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- se necesita recargar /api/me/
+      if (res.ok && body) return window.location.assign(`/admin/s/${body.id}`);
+      setError(createError(res.status, body));
+    } catch {
+      setError("No pudimos crear la sucursal. Revisa tu conexión e intenta de nuevo.");
+    }
+    setSaving(false);
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (step === 0 && Object.values(data).some(value => !value.trim())) { setError("Completa todos los datos de la sucursal."); return; }
@@ -39,23 +83,18 @@ export default function CreateGym() {
       if (invalid) { setError(`${invalid.day}: el cierre debe ser posterior a la apertura. Los horarios nocturnos quedan pendientes de definir.`); return; }
     }
     if (step < 2) go(step + 1);
-    else { setPreviewed(true); requestAnimationFrame(() => heading.current?.focus()); }
+    else void create();
   };
   if (staff.role !== "owner") return <p className="notice">La creación de sucursales está disponible para el propietario.</p>;
   // El paquete confirmado ya no permite más sucursales (el backend lo vuelve a validar al crear).
-  if (blocked) return <div className="grid max-w-3xl gap-4"><p role="alert" className="notice">{experience?.message ?? "Tu paquete no permite crear más sucursales. Solicita a Axessa una ampliación."}</p><Link className="quiet w-fit" href={experience?.home ?? "/admin"}>{single ? "Ir a mi gimnasio" : "Volver a gimnasios"}</Link></div>;
+  if (blocked) return <div className="grid max-w-3xl gap-4"><p role="alert" className="notice">{experience?.message ?? "Tu paquete no permite crear más sucursales. Solicita a Axessa una ampliación."}</p><Link className="quiet w-fit" href={experience?.home ?? "/admin"}>{single ? "Ir a mi gimnasio" : "Volver a la cadena"}</Link></div>;
 
   return <div className="max-w-6xl">
-    {!(single && experience?.canCreate) && <Link className="quiet inline-flex items-center gap-2 mb-6" href={back}><ArrowLeft size={16} />{single ? "Volver a mi gimnasio" : "Volver a gimnasios"}</Link>}
+    {!(single && experience?.canCreate) && <Link className="quiet inline-flex items-center gap-2 mb-6" href={back}><ArrowLeft size={16} />{single ? "Volver a mi gimnasio" : "Volver a la cadena"}</Link>}
     <p className="eyebrow mb-2">Tu organización · Nueva sucursal</p>
-    <h1 ref={heading} tabIndex={-1} className="title mb-3">{previewed ? "Vista previa completada" : single ? "Configura tu gimnasio" : "Crea tu próxima sucursal"}</h1>
-    <p className="muted mb-6">Define dónde está y cuándo opera. Después podrás configurar planes, personal y accesos.</p>
-    <p className="notice mb-6"><strong>Prototipo de creación.</strong> Puedes revisar el flujo; los datos no se envían ni se guardan. La sucursal no aparecerá en el sistema.</p>
-    {previewed ? <section className="card max-w-2xl" role="status">
-      <Check aria-hidden className="mb-4" size={32} /><h2 className="font-display text-2xl mb-3">{data.name}</h2>
-      <p className="muted mb-6">Así terminará la revisión antes de guardar el borrador. Crear y activar la sucursal requieren integración con el backend.</p>
-      <button className="primary" onClick={() => { setPreviewed(false); go(2); }}>Volver a la revisión</button>
-    </section> : <>
+    <h1 ref={heading} tabIndex={-1} className="title mb-3">{single ? "Configura tu gimnasio" : "Crea tu próxima sucursal"}</h1>
+    <p className="muted mb-6">Define dónde está y cuándo opera. Al crearla queda en borrador y te guiamos por el resto de la configuración.</p>
+    <>
       <ol aria-label="Progreso de creación" className="mb-8 grid grid-cols-3 gap-2">
         {STEPS.map((label, index) => <li key={label} aria-current={step === index ? "step" : undefined} className={`border-t-2 pt-3 ${index <= step ? "border-white" : "border-neutral-700 text-neutral-400"}`}>
           <span className="caption">Paso {index + 1}</span><p className="mt-1 text-sm font-semibold">{label}</p>
@@ -93,21 +132,21 @@ export default function CreateGym() {
               <p className="mt-3">{data.name}</p><p className="muted">{data.street} {data.number}, {data.neighborhood}, CP {data.postalCode}</p><p className="muted">{data.city}, {data.state} · {data.phone}</p></section>
             <section><div className="flex justify-between gap-3"><h3 className="font-semibold">Horarios de operación</h3><button type="button" className="quiet" onClick={() => go(1)}>Editar horarios</button></div>
               {open24Hours ? <p className="mt-3">Abierto las 24 horas, todos los días (24/7).</p> : <dl className="mt-3 grid gap-2">{hours.map(day => <div key={day.day} className="flex justify-between gap-3"><dt>{day.day}</dt><dd className="muted">{day.closed ? "Cerrado" : `${day.opens} – ${day.closes}`}</dd></div>)}</dl>}</section>
-            <p className="notice">Estado propuesto: <strong>Borrador</strong>. No habilita inscripciones, cobros ni accesos. La activación será un paso posterior.</p>
+            <p className="notice">Se creará en <strong>borrador</strong>: no vende ni abre puertas. Después completarás políticas de cobro, conceptos, planes y contrato, todo desde cero, y la activarás tú.</p>
           </div>}
           {error && <p role="alert" className="error mt-4">{error}</p>}
           <div className="flex flex-wrap justify-between gap-3 mt-8 border-t border-neutral-700 pt-5">
             {step > 0 ? <button type="button" className="secondary" onClick={() => go(step - 1)}><ArrowLeft size={16} />Anterior</button> : !(single && experience?.canCreate) && <Link className="secondary" href={back}>Cancelar</Link>}
-            <button className="primary" type="submit">{step === 2 ? "Finalizar vista previa" : "Continuar"}<ArrowRight size={16} /></button>
+            <button className="primary" type="submit" disabled={saving}>{step === 2 ? (saving ? "Creando…" : "Crear sucursal") : "Continuar"}{step === 2 ? <Check size={16} /> : <ArrowRight size={16} />}</button>
           </div>
         </form>
         <aside className="card lg:sticky lg:top-6">
           <Building2 size={26} aria-hidden className="mb-4" /><h2 className="font-display text-xl mb-3">{data.name || "Tu nueva sucursal"}</h2>
           <p className="caption flex items-center gap-2 mb-3"><MapPin size={16} aria-hidden />{data.city || "Ubicación por definir"}{data.state ? `, ${data.state}` : ""}</p>
           <p className="caption flex items-center gap-2"><Clock3 size={16} aria-hidden />{open24Hours ? "Abierto 24/7 · Todos los días" : `${hours.filter(day => !day.closed).length} días de operación propuestos`}</p>
-          <div className="border-t border-neutral-700 mt-5 pt-5"><h3 className="font-semibold mb-3">Después de crearla</h3><ul className="space-y-3 text-sm text-neutral-400"><li>Configura planes y precios</li><li>Asigna al personal</li><li>Conecta los puntos de acceso</li><li>Completa la configuración de cobros</li></ul></div>
+          <div className="border-t border-neutral-700 mt-5 pt-5"><h3 className="font-semibold mb-3">Después de crearla</h3><ul className="space-y-3 text-sm text-neutral-400"><li>Horarios y áreas de acceso</li><li>Reglas y conceptos de cobro</li><li>Planes y contrato</li><li>Pagos con Stripe (los carga Axessa)</li><li>Activar la sucursal</li></ul></div>
         </aside>
       </div>
-    </>}
+    </>
   </div>;
 }

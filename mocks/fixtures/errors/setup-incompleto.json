@@ -1,0 +1,9 @@
+{
+  "code": "SETUP_INCOMPLETE",
+  "message": "Faltan pasos obligatorios para activar la sucursal.",
+  "detail": {
+    "pending_steps": [
+      "payments"
+    ]
+  }
+}

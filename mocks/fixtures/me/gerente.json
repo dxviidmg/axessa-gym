@@ -1,0 +1,16 @@
+{
+  "id": 3,
+  "first_name": "Mario",
+  "last_name": "Gómez",
+  "email": "gerente@bellwort.example",
+  "user_type": "staff",
+  "staff": {
+    "role": "manager",
+    "gyms": [
+      {
+        "id": 7,
+        "name": "Bellwort · Unión"
+      }
+    ]
+  }
+}

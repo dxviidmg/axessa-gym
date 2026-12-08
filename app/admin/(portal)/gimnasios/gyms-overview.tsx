@@ -5,8 +5,12 @@ import { useEffect, useState } from "react";
 
 import { useStaffApi } from "../../staff-api";
 import { useStaff } from "../shell";
+import { StatusBadge } from "../../ui";
 
-type GymRow = { id: number; name: string; members: number; pending_verification: number };
+import type { StaffGym } from "@/lib/api/types";
+
+// Contrato de GET /api/staff/gyms/ (docs/api/openapi.yaml).
+type GymRow = StaffGym;
 
 export default function GymsOverview() {
   const { staff } = useStaff();
@@ -39,7 +43,7 @@ export default function GymsOverview() {
   return (
     <div className="grid gap-6">
       <dl className="grid max-w-3xl grid-cols-3 gap-3">
-        <Stat label="Gimnasios" value={gyms.length} />
+        <Stat label="Sucursales" value={gyms.length} />
         <Stat label="Socios" value={total} />
         <Stat label="Por validar" value={pending} />
       </dl>
@@ -49,7 +53,7 @@ export default function GymsOverview() {
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {gyms.map((g) => (
           <li key={g.id} className="card grid gap-3">
-            <h2 className="font-display text-[1.5rem] font-medium">{g.name}</h2>
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-display text-[1.5rem] font-medium">{g.name}</h2>{staff.role === "superadmin" && g.organization && <p className="caption">Organización {g.organization.name}</p>}</div>{g.setup_state && <StatusBadge tone={g.setup_state === "draft" ? "neutral" : "success"}>{g.setup_state === "draft" ? "En preparación" : "Activa"}</StatusBadge>}</div>
             <p className="caption tabular-nums">
               {g.members} {g.members === 1 ? "socio" : "socios"} ·{" "}
               {g.pending_verification === 0
@@ -57,12 +61,13 @@ export default function GymsOverview() {
                 : `${g.pending_verification} por validar`}
             </p>
             <div className="flex flex-wrap gap-2">
-              {staff.role === "owner" && <Link href={`/admin/gimnasios/${g.id}`} className="primary">Configurar sucursal</Link>}
-              <Link href={`/admin/socios?gym=${g.id}`} className="secondary">
+              <Link href={`/admin/s/${g.id}`} className="primary">{g.setup_state === "draft" ? "Continuar configuración" : "Entrar"}</Link>
+              <Link href={`/admin/s/${g.id}/socios`} className="secondary">
                 Ver socios
               </Link>
               {g.pending_verification > 0 && (
-                <Link href={`/admin/verificaciones?gym=${g.id}`} className="secondary">
+                // Quien no tiene la pestaña "Validación de identidad" (superadmin) ve la lista ya filtrada.
+                <Link href={staff.role === "superadmin" ? `/admin/s/${g.id}/socios?estado=pending` : `/admin/s/${g.id}/socios?tab=por-verificar`} className="secondary">
                   Ver pendientes
                 </Link>
               )}

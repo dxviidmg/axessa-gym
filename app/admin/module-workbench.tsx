@@ -1,25 +1,33 @@
 "use client";
 import { useRef, useState, type FormEvent } from "react";
-import { Plus, Search, ArrowLeft, Download, Check, ShieldCheck, Clock3 } from "lucide-react";
+import { Plus, ArrowLeft, Download, ShieldCheck } from "lucide-react";
+import { demoRows } from "@/lib/demo-data";
+import { SearchField, StatusBadge, toneOf } from "./ui";
 import { ADMIN_MODULES, validateModule, type Module } from "@/lib/admin-modules";
 import type { Role } from "@/lib/staff";
 import { usePrototype, type DemoRow } from "./prototype-store";
+import AssistedEnrollment from "./(portal)/socios/enrollment";
 
-export default function ModuleWorkbench({ moduleId, role, gymId }: { moduleId: string; role: Role; gymId: string }) {
+// nested: la pantalla ya tiene su título (h1), así que el del módulo es un h2.
+export default function ModuleWorkbench({ moduleId, role, gymId, startCreating = false, nested = false }: { moduleId: string; role: Role; gymId: string; startCreating?: boolean; nested?: boolean }) {
   const definition = ADMIN_MODULES.find(item => item.id === moduleId);
   if (!definition || !definition.roles.includes(role)) return <p className="notice">Este módulo no está disponible para tu rol.</p>;
-  return <Workbench key={`${moduleId}:${gymId}`} module={definition} role={role} gymId={gymId} />;
+  return <Workbench key={`${moduleId}:${gymId}`} module={definition} role={role} gymId={gymId} startCreating={startCreating && definition.editors.includes(role)} nested={nested} />;
 }
 
-function Workbench({ module, role, gymId }: { module: Module; role: Role; gymId: string }) {
+function Workbench({ module, role, gymId, startCreating, nested }: { module: Module; role: Role; gymId: string; startCreating: boolean; nested: boolean }) {
   const store = usePrototype();
   const scope = `${gymId}:${module.id}`;
-  const rows = module.id === "auditoria" ? store.audit.filter(row => row.scope.startsWith(`${gymId}:`)) : store.rows[scope] ?? module.rows ?? [];
+  // Con mocks, los datos de ejemplo dependen del modo y del estado de la sucursal (mocks/world.ts).
+  const seeded = demoRows(module.id, gymId);
+  const rows = module.id === "auditoria" ? [...store.audit.filter(row => row.scope.startsWith(`${gymId}:`)), ...(seeded ?? [])] : store.rows[scope] ?? seeded ?? module.rows ?? [];
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [draft, setDraft] = useState<DemoRow>({});
+  // ?nuevo=1 abre directo el formulario (por ejemplo, desde "Antes de programar clases").
+  const defaults = () => Object.fromEntries(module.fields.filter(field => field.default).map(field => [field.key, field.default!]));
+  const [creating, setCreating] = useState(startCreating);
+  const [draft, setDraft] = useState<DemoRow>(startCreating ? defaults() : {});
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [detail, setDetail] = useState<DemoRow | null>(null);
@@ -29,10 +37,9 @@ function Workbench({ module, role, gymId }: { module: Module; role: Role; gymId:
   const heading = useRef<HTMLHeadingElement>(null);
   const canEdit = module.editors.includes(role);
   const formOpen = creating || editing !== null;
-  const isSingleton = module.id === "reglas";
   const shown = rows.filter(row => Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase()) && (!filter || Object.values(row).includes(filter)));
   const focusTitle = () => requestAnimationFrame(() => heading.current?.focus());
-  const start = (row?: DemoRow, index?: number) => { setDraft(row ? { ...row, reason: "" } : {}); setEditing(index ?? null); setCreating(!row); setError(""); setMessage(""); setDetail(null); focusTitle(); };
+  const start = (row?: DemoRow, index?: number) => { setDraft(row ? { ...row, reason: "" } : defaults()); setEditing(index ?? null); setCreating(!row); setError(""); setMessage(""); setDetail(null); focusTitle(); };
   const finish = (event: FormEvent) => {
     event.preventDefault();
     const validation = validateModule(module.id, draft, rows.filter((_, index) => index !== editing));
@@ -43,7 +50,7 @@ function Workbench({ module, role, gymId }: { module: Module; role: Role; gymId:
       setRemoteState("waiting"); setDetail(clean); setCreating(false); setEditing(null); return;
     }
     const saved = { ...clean, name: clean.name || module.title, status: clean.status || "Borrador de demostración" };
-    const next = editing !== null ? rows.map((row, index) => index === editing ? saved : row) : isSingleton ? [saved] : [...rows, saved];
+    const next = editing !== null ? rows.map((row, index) => index === editing ? saved : row) : [...rows, saved];
     store.setRows(scope, next); store.log(scope, `${editing !== null ? "Editar" : "Crear"} ${module.title}`, clean.reason || "Vista previa de configuración");
     setCreating(false); setEditing(null); setMessage("Cambios aplicados solo a la demostración. No se enviaron al servidor."); focusTitle();
   };
@@ -56,13 +63,14 @@ function Workbench({ module, role, gymId }: { module: Module; role: Role; gymId:
   };
   return <div className="max-w-6xl">
     <p className="eyebrow mb-2">{module.group} · {gymId === "platform" ? "Axessa" : "Sucursal seleccionada"}</p>
-    <div className="flex flex-wrap justify-between gap-4 mb-4"><div><h1 ref={heading} tabIndex={-1} className="title mb-3">{module.title}</h1><p className="muted max-w-2xl">{module.description}</p></div>
-      {canEdit && !formOpen && module.id !== "recepcion" && <button className="primary self-start" onClick={() => isSingleton && rows.length ? start(rows[0], 0) : start()}><Plus size={18} />{isSingleton && rows.length ? "Editar reglas" : module.action}</button>}
+    <div className="flex flex-wrap justify-between gap-4 mb-4"><div>{nested ? <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold mb-3">{module.title}</h2> : <h1 ref={heading} tabIndex={-1} className="title mb-3">{module.title}</h1>}<p className="muted max-w-2xl">{module.description}</p></div>
+      {/* DUP-04: sin registros, la única acción de crear es la del estado vacío. */}
+      {canEdit && !formOpen && module.id !== "recepcion" && !(module.empty && !rows.length) && <button className="primary self-start" onClick={() => start()}><Plus size={18} />{module.action}</button>}
     </div>
     <p className="notice mb-6"><strong>Modo demostración.</strong> Datos de ejemplo y cambios en memoria. No modifica tu gimnasio, envía mensajes, cobra ni abre puertas. Al recargar se restablece.</p>
     {module.note && <p className="caption mb-6">{module.note}</p>}
     {message && <p role="status" className="notice mb-5">{message}</p>}
-    {module.id === "recepcion" ? <AssistedEnrollment /> : formOpen ? <form className="panel" onSubmit={finish}>
+    {module.id === "recepcion" ? <AssistedEnrollment gymId={gymId} /> : formOpen ? <form className="panel" onSubmit={finish}>
       <button type="button" className="quiet gap-2 mb-5" onClick={() => { setCreating(false); setEditing(null); }}><ArrowLeft size={16} />Cancelar edición</button>
       <h2 className="font-display text-2xl mb-6">{editing !== null ? "Editar" : module.action} · Vista previa</h2>
       <div className="grid gap-5 md:grid-cols-2">{module.fields.filter(field => !field.when || draft[field.when[0]] === field.when[1]).map(field => <label key={field.key} className={`label ${field.type === "textarea" ? "md:col-span-2" : ""}`}>
@@ -77,12 +85,13 @@ function Workbench({ module, role, gymId }: { module: Module; role: Role; gymId:
     </form> : <>
       {module.id === "stripe" && <section className="panel mb-6"><ShieldCheck size={28} /><h2 className="font-display text-2xl mt-3">Cuenta de la organización</h2><p className="muted my-3">Estado no consultado. No se presume que Stripe esté conectado.</p><button className="secondary" disabled>Stripe Connect · pendiente de decisión</button></section>}
       {module.id === "contratos" && role === "owner" && <section className="panel mb-6"><h2 className="font-display text-2xl mb-3">Plazo y penalización</h2><p>Estado de configuración inicial pendiente de consulta. No se habilita edición hasta comprobar si ya existe una versión.</p></section>}
-      {module.id === "cobranza" && <div className="grid sm:grid-cols-3 gap-3 mb-6">{["Pagos del periodo", "Verificación bancaria", "Facturación del mes"].map(label => <div className="panel" key={label}><p className="eyebrow">{label}</p><p className="text-xl mt-2">Datos de muestra</p></div>)}</div>}
-      <div className="flex flex-wrap items-center gap-3 mb-5"><label className="flex-1 min-w-48"><span className="label flex gap-2 items-center mb-2"><Search size={16} />Buscar en la demostración</span><input className="input" value={query} onChange={event => setQuery(event.target.value)} placeholder="Nombre, estado o concepto" /></label>
+      {module.id === "cobranza" && <PaymentTotals rows={rows} />}
+      {/* Vacío inicial (doc 15 §9): sin búsqueda, filtro ni exportación; solo crear el primero. */}
+      {rows.length > 0 && <div className="flex flex-wrap items-center gap-3 mb-5"><div className="flex-1 min-w-48"><SearchField id={`buscar-${module.id}`} label="Buscar en la demostración" value={query} onChange={setQuery} placeholder="Nombre, estado o concepto" /></div>
         <label><span className="label block mb-2">Estado</span><select className="input" value={filter} onChange={event => setFilter(event.target.value)}><option value="">Todos</option>{[...new Set(rows.flatMap(row => [row.status, row.active].filter(Boolean)))].map(status => <option key={status}>{status}</option>)}</select></label>
         <button className="secondary self-end" disabled={!shown.length} onClick={exportCsv}><Download size={16} />Exportar demo</button>
-      </div>
-      {!shown.length ? <div className="panel text-center py-12"><h2 className="font-display text-2xl mb-3">{query || filter ? "Sin coincidencias" : "Sin registros en esta demostración"}</h2><p className="muted">Esto no representa el estado de los datos reales de tu gimnasio.</p></div> : <div className="overflow-x-auto rounded-2xl border border-neutral-700"><table className="w-full text-left text-sm"><thead className="bg-neutral-900"><tr><th className="p-4">Registro</th><th className="p-4">Detalle</th><th className="p-4">Estado</th><th className="p-4">Acciones</th></tr></thead><tbody>{shown.map((row, index) => <tr key={index} className="border-t border-neutral-700"><td className="p-4 font-semibold">{row.name || row.email}</td><td className="p-4 text-neutral-400">{Object.entries(row).filter(([key]) => !["name", "status", "active", "reason"].includes(key)).slice(0, 3).map(([, value]) => value).join(" · ")}</td><td className="p-4"><span className="badge">{row.status || row.active || "Ejemplo"}</span></td><td className="p-4"><button className="quiet mr-3" onClick={() => { setDetail(row); setRemoteState(""); }}>Ver detalle</button>{canEdit && module.id !== "accesos" && <button className="quiet" onClick={() => start(row, rows.indexOf(row))}>Editar</button>}</td></tr>)}</tbody></table></div>}
+      </div>}
+      {!shown.length ? (!rows.length && module.empty ? <div className="panel text-center py-12"><h2 className="font-display text-2xl mb-3">{module.empty.title}</h2><p className="muted mx-auto max-w-xl">{module.empty.text}</p>{canEdit ? <button className="primary mt-6" onClick={() => start()}><Plus size={18} />{module.empty.action}</button> : <p className="caption mt-4">Pídele al propietario que lo configure.</p>}</div> : <div className="panel text-center py-12"><h2 className="font-display text-2xl mb-3">{query || filter ? "Sin coincidencias" : "Sin registros en esta demostración"}</h2><p className="muted">Esto no representa el estado de los datos reales de tu gimnasio.</p></div>) : <div className="overflow-x-auto rounded-2xl border border-neutral-700"><table className="w-full text-left text-sm"><thead className="bg-neutral-900"><tr><th className="p-4">Registro</th><th className="p-4">Detalle</th><th className="p-4">Estado</th><th className="p-4">Acciones</th></tr></thead><tbody>{shown.map((row, index) => <tr key={index} className="border-t border-neutral-700"><td className="p-4 font-semibold">{row.name || row.email}</td><td className="p-4 text-neutral-400">{summary(module, row)}</td><td className="p-4"><StatusBadge tone={toneOf(row.active || row.status)}>{row.active || STATUS_LABEL[row.status] || row.status || "Ejemplo"}</StatusBadge></td><td className="p-4"><button className="quiet mr-3" onClick={() => { setDetail(row); setRemoteState(""); }}>Ver detalle</button>{canEdit && module.id !== "accesos" && <button className="quiet" onClick={() => start(row, rows.indexOf(row))}>Editar</button>}</td></tr>)}</tbody></table></div>}
     </>}
     {detail && <section className="panel mt-6" aria-label="Detalle seleccionado"><div className="flex justify-between gap-3"><h2 className="font-display text-2xl mb-4">{detail.name || "Solicitud de apertura"}</h2><button className="quiet" onClick={() => setDetail(null)}>Cerrar detalle</button></div><dl className="grid gap-3 sm:grid-cols-2">{Object.entries(detail).map(([key, value]) => <div key={key}><dt className="caption">{module.fields.find(field => field.key === key)?.label || key}</dt><dd className="break-words">{value}</dd></div>)}</dl>
       {module.id === "accesos" && remoteState && <div className="mt-6"><p role="status" className="notice">{remoteState === "waiting" ? "Simulación: orden aceptada, esperando al gateway. Aún no hay apertura confirmada." : remoteState === "confirmed" ? "Simulación: apertura confirmada por el gateway. No confirma paso físico." : remoteState === "manual" ? "Simulación: entrada manual registrada con motivo." : "Simulación: el gateway no confirmó la apertura. No se reintenta automáticamente."}</p>
@@ -94,21 +103,43 @@ function Workbench({ module, role, gymId }: { module: Module; role: Role; gymId:
   </div>;
 }
 
-function AssistedEnrollment() {
-  const [step, setStep] = useState(0);
-  const [data, setData] = useState<Record<string, string>>({});
-  const [consent, setConsent] = useState(false);
-  const [paid, setPaid] = useState(false);
-  const stages = ["Correo", "Datos", "Privacidad", "Identidad", "Plan", "Pago"];
-  return <section className="panel max-w-3xl"><ol className="flex flex-wrap gap-3 mb-6" aria-label="Pasos del alta">{stages.map((stage, i) => <li className="badge" key={stage} aria-current={step === i ? "step" : undefined}>{i + 1}. {stage}</li>)}</ol><h2 className="font-display text-2xl mb-4">{stages[step]}</h2>
-    <form onSubmit={event => { event.preventDefault(); setStep(value => Math.min(value + 1, 5)); }}>
-      {step === 0 && <><label className="label">Correo del cliente<input type="email" required className="input mt-2 mb-4" value={data.email ?? ""} onChange={event => setData({ ...data, email: event.target.value })} /></label><p className="caption mb-3">No se envía ningún código. Para recorrer la demo introduce 123456.</p><label className="label">Código dictado por el cliente<input required pattern="123456" title="Código de demostración: 123456" className="input mt-2" value={data.code ?? ""} onChange={event => setData({ ...data, code: event.target.value })} /></label></>}
-      {step === 1 && <div className="grid gap-4">{["Nombre", "Apellidos", "Teléfono"].map(label => <label className="label" key={label}>{label}<input required className="input mt-2" value={data[label] ?? ""} onChange={event => setData({ ...data, [label]: event.target.value })} /></label>)}</div>}
-      {step === 2 && <><p className="notice mb-4">El aviso legal debe llegar versionado del backend. Este texto no sustituye el documento real.</p><label className="flex gap-3 items-center"><input type="checkbox" required checked={consent} onChange={event => setConsent(event.target.checked)} />Simular aceptación del aviso por el cliente</label></>}
-      {step === 3 && <p className="notice">Captura de identificación y foto: se reutilizará el flujo existente cuando la API devuelva el ID del alta asistida y la evidencia de consentimiento. No captures documentos reales en esta demo.</p>}
-      {step === 4 && <label className="label">Plan de demostración<select required className="input mt-2" value={data.plan ?? ""} onChange={event => setData({ ...data, plan: event.target.value })}><option value="">Selecciona</option><option>Mensual (demo)</option><option>10 visitas (demo)</option></select></label>}
-      {step === 5 && <div><Clock3 size={32} /><h3 className="text-xl font-semibold mt-3">{paid ? "Pago simulado confirmado" : "Esperando pago · simulación"}</h3><p className="muted my-4">La API proporcionará el QR y la liga de checkout y notificará el pago. No se inventa un QR de pago ni se envía correo.</p><button type="button" className="secondary" disabled={paid} onClick={() => setPaid(true)}><Check size={16} />Simular confirmación de pago</button></div>}
-      <div className="flex gap-3 mt-6">{step > 0 && <button type="button" className="secondary" onClick={() => setStep(value => value - 1)}>Anterior</button>}{step < 5 && <button className="primary">Continuar demo</button>}</div>
-    </form>
-  </section>;
+
+const STATUS_LABEL: Record<string, string> = { paid: "Pagado", requires_action: "El banco pide confirmación", failed: "Falló el cobro", suspended: "Suspendido" };
+
+// Estado de cuenta: totales de los pagos mostrados (en producción los calcula el servidor).
+function PaymentTotals({ rows }: { rows: DemoRow[] }) {
+  const sum = (status: string, key = "amount") => rows.filter(r => r.status === status).reduce((total, r) => total + (Number(r[key]) || 0), 0);
+  const mxn = (n: number) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
+  const cards = [
+    { label: "Cobrado", value: mxn(sum("paid")), note: `Neto después de comisiones: ${mxn(sum("paid", "net"))}` },
+    { label: "Esperando confirmación del banco", value: mxn(sum("requires_action")), note: `${rows.filter(r => r.status === "requires_action").length} pagos` },
+    { label: "Cobros fallidos", value: mxn(sum("failed")), note: `${rows.filter(r => r.status === "failed").length} pagos por reintentar` },
+  ];
+  return <div className="grid sm:grid-cols-3 gap-3 mb-6">{cards.map(card => <div className="panel" key={card.label}><p className="eyebrow">{card.label}</p><p className="text-2xl font-bold mt-2 tabular-nums">{card.value}</p><p className="caption mt-1">{card.note}</p></div>)}</div>;
+}
+
+// Texto de la columna "Detalle". Para reembolsos, qué se devuelve y en qué plazo.
+function summary(module: { id: string; fields: { key: string; label: string }[] }, row: Record<string, string>) {
+  if (module.id === "reembolsos") {
+    const parts = module.fields.filter(f => f.key.startsWith("pct_") && Number(row[f.key]) > 0).map(f => `${f.label} ${row[f.key]} %`);
+    return `${parts.join(", ")} · ${row.days} ${(row.day_type ?? "días").toLowerCase()} desde el pago · Autoriza: ${row.authorized_role}`;
+  }
+  if (module.id === "conceptos") return `${row.type} · $${row.amount}`;
+  if (module.id === "areas") {
+    const hours = row.schedule === "Mismo horario todos los días" ? `${row.opens}–${row.closes} todos los días` : row.schedule === "Horario distinto por día" ? row.weekly : "24 horas";
+    return `${hours} · ${row.access === "Solo algunos planes" ? `Planes: ${row.plans}` : "Todos los planes"}`;
+  }
+  if (module.id === "accesos" && row.date) return `${row.date.slice(11)} · ${row.point} · ${row.origin}${row.reason ? ` · ${row.reason}` : ""}`;
+  if (module.id === "cobranza" && row.member) return `${row.member} · ${row.concept} · $${row.amount} · ${row.date}`;
+  if (module.id === "riesgo" && row.owes) return `${row.owes} · ${row.grace_until ? `gracia hasta ${row.grace_until}` : `reconexión antes de ${row.reconnection_deadline}`}`;
+  if (module.id === "reportes" && row.income) return `${row.accesses} accesos · ${row.rejected} rechazados · ${row.new_members} altas · $${row.income}`;
+  if (module.id === "tarjetas") return `${row.person} · ${row.movement}`;
+  if (module.id === "motivos") return row.type;
+  if (module.id === "cierres") return `${row.start?.replace("T", " ")} a ${row.end?.replace("T", " ")}${row.emergency === "Sí" ? " · emergencia" : ""}`;
+  if (module.id === "dispositivos") return `${row.gym} · ${row.point} · ${row.type}`;
+  if (module.id === "organizaciones") return `${row.owner} · hasta ${row.gym_limit} sucursales · ${row.modules}`;
+  if (module.id === "auditoria" && row.actor) return `${row.scope} · ${row.actor} · ${row.reason}`;
+  if (module.id === "salones") return `Aforo ${row.capacity} · ${row.opens}–${row.closes}`;
+  if (module.id === "actividades") return `${row.instructor} · ${row.minutes} min · cupo ${row.capacity} · ${row.who === "Solo algunos planes" ? `Planes: ${row.plans}` : "Todos los planes"}`;
+  return Object.entries(row).filter(([key]) => !["name", "status", "active", "reason"].includes(key)).slice(0, 3).map(([, value]) => value).join(" · ");
 }
