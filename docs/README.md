@@ -23,6 +23,7 @@ Documentos de negocio, decisiones y backlogs de Axessa Gym. El código vive en l
 | [17 · Jerarquía de controles y catálogo](17-Jerarquia-de-controles-y-catalogo-v1.md) | Qué es botón, campo, pestaña, filtro o estado; jerarquía de botones y catálogo vivo en `/admin/componentes`. Implementado en el front. | Diseño, front, QA |
 | [18 · Revisión UI/UX de GymPartner](18-Revision-UI-UX-GymPartner-Bellwort-v1.md) | Documentos antes de aceptar, cobros con fecha, reintentar pago, etiquetas y causas de bloqueo. Implementado en el front (§8). Decisiones en §9: sin horario por plan, invitados bloqueados mientras el titular no tenga acceso, y pagar o cambiar tarjeta detrás de bandera. | Producto, diseño, front |
 | [19 · Primera visita: validación de identidad](19-Primera-visita-validacion-de-identidad-v1.md) | Confirmar datos, INE y fotografía en mostrador con guías de captura y revisión final. Implementado en el front; corregir datos es una propuesta de contrato. | Producto, front, backend |
+| [API · índice de contratos](api/README.md) | Qué endpoints faltan en el backend (estado `propuesta`), por tema, con historias y el doc que los explica. El contrato es `api/openapi.yaml`. | Backend, front |
 | [API · Contrato OpenAPI](api/openapi.yaml) | El contrato de la API: rutas, esquemas, ejemplos y estado de cada endpoint. | Front, back |
 
 ## Convenciones
