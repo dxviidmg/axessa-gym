@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "privacy",
+    "title": "Aviso de privacidad",
+    "version": 3,
+    "published_at": "2026-12-10T12:00:00Z",
+    "sections": [
+      {
+        "heading": "Datos que recabamos",
+        "body": "Texto de ejemplo."
+      }
+    ]
+  }
+]

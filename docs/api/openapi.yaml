@@ -1116,7 +1116,7 @@ paths:
       summary: Inicia la inscripción y devuelve la liga de pago (Stripe Checkout en modo setup)
       description: |
         No crea la membresía: se crea al volver del pago con `enroll/finish/`.
-        Formato heredado: 400 devuelve un objeto campo → mensaje y 409 `{detail}`; migrar a `Error` (BE-004).
+        400 devuelve `Error` con `detail.fields`; 409 y 502 devuelven `Error` (`ENROLLMENT_BLOCKED`, `STRIPE_NOT_CONFIGURED`, `STRIPE_UNAVAILABLE`).
       x-historias: [APP-106]
       x-estado: existe
       parameters:
@@ -1140,7 +1140,7 @@ paths:
         "400":
           description: Errores por campo (objeto campo → mensaje)
         "409":
-          description: Ya tiene membresía o el gimnasio no acepta inscripciones (`{detail}`)
+          description: Ya tiene membresía o el gimnasio no acepta inscripciones (`Error`, `ENROLLMENT_BLOCKED`)
   /api/gyms/{gymId}/enroll/finish/:
     post:
       operationId: finishEnrollment
@@ -1169,7 +1169,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MemberGym"
         "402":
-          description: El cobro falló; no se creó la membresía (`{detail}`)
+          description: El cobro falló; no se creó la membresía (`Error`, `CARD_SETUP_FAILED`)
   /api/me/memberships/:
     get:
       operationId: listMyMemberships
@@ -1601,6 +1601,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
   /api/staff/members/{memberId}/:
+    get:
+      operationId: getStaffMember
+      summary: Detalle del socio para el staff (datos personales, estado de verificación y documentos)
+      description: |
+        Staff de la sucursal del socio y superadmin.
+      x-historias: [ADM-201]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: memberId
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Socio
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
     patch:
       operationId: updateMemberPersonalData
       summary: Confirmar o corregir los datos personales del socio en la primera visita (docs/19)
@@ -2032,6 +2057,1879 @@ paths:
       responses: *a8
       operationId: acceptStaffInvitation
       summary: Aceptación autenticada; verificar correo Clerk, vigencia, organización, asignación única y cupo en transacción
+  /api/staff/gyms/{gymId}/rooms/:
+    get:
+      operationId: listClassRooms
+      summary: Salones de la sucursal, ordenados por nombre
+      description: |
+        Lectura: owner, manager, recepción y superadmin de una sucursal autorizada. Escritura: solo owner.
+      x-historias: [BE-701]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Salones
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ClassRoom"}
+              examples:
+                lista:
+                  summary: Salones activo e inactivo
+                  externalValue: ../../mocks/fixtures/class-rooms/lista.json
+                vacia:
+                  summary: Sin salones
+                  externalValue: ../../mocks/fixtures/class-rooms/vacia.json
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+    post:
+      operationId: createClassRoom
+      summary: Crear un salón
+      description: |
+        Solo owner. Registra auditoría.
+      x-historias: [BE-701]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ClassRoomInput"}
+      responses:
+        "201":
+          description: Salón creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassRoom"
+        "400":
+          description: "Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+
+  /api/staff/gyms/{gymId}/rooms/{roomId}/:
+    put:
+      operationId: updateClassRoom
+      summary: Reemplazar un salón
+      description: |
+        Solo owner. Reducir el aforo con clases futuras programadas de mayor cupo responde 409 `ROOM_IN_USE`.
+      x-historias: [BE-701]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+        - in: path
+          name: roomId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ClassRoomInput"}
+      responses:
+        "200":
+          description: Salón actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassRoom"
+        "400":
+          description: "Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+        "409":
+          description: "`ROOM_IN_USE`: hay clases futuras con más cupo que el nuevo aforo (`Error`)"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+
+  /api/staff/gyms/{gymId}/activities/:
+    get:
+      operationId: listClassActivities
+      summary: Actividades de la sucursal, ordenadas por nombre
+      description: |
+        Lectura: owner, manager, recepción y superadmin de una sucursal autorizada. Escritura: solo owner.
+      x-historias: [BE-701]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Actividades
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ClassActivity"}
+              examples:
+                lista:
+                  summary: Actividad con planes y otra para todos
+                  externalValue: ../../mocks/fixtures/class-activities/lista.json
+                vacia:
+                  summary: Sin actividades
+                  externalValue: ../../mocks/fixtures/class-activities/vacia.json
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+    post:
+      operationId: createClassActivity
+      summary: Crear una actividad
+      description: |
+        Solo owner.
+      x-historias: [BE-701]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ClassActivityInput"}
+      responses:
+        "201":
+          description: Actividad creada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassActivity"
+        "400":
+          description: "Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+
+  /api/staff/gyms/{gymId}/activities/{activityId}/:
+    put:
+      operationId: updateClassActivity
+      summary: Reemplazar una actividad
+      description: |
+        Solo owner.
+      x-historias: [BE-701]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+        - in: path
+          name: activityId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ClassActivityInput"}
+      responses:
+        "200":
+          description: Actividad actualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassActivity"
+        "400":
+          description: "Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+
+  /api/staff/gyms/{gymId}/sessions/:
+    get:
+      operationId: listStaffClassSessions
+      summary: Clases programadas de la sucursal en un rango de fechas
+      description: |
+        Owner, manager, recepción y superadmin. Rango de 1 a 62 días (fechas locales de la sucursal, ambos extremos incluidos). Incluye canceladas y concluidas.
+      x-historias: [BE-702]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+        - in: query
+          name: from
+          required: true
+          schema: {type: string, format: date}
+        - in: query
+          name: to
+          required: true
+          schema: {type: string, format: date}
+      responses:
+        "200":
+          description: Sesiones ordenadas por inicio
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/StaffClassSession"}
+              examples:
+                semana:
+                  summary: Programada, concluida y cancelada
+                  externalValue: ../../mocks/fixtures/staff-sessions/semana.json
+                vacia:
+                  summary: Sin clases en el rango
+                  externalValue: ../../mocks/fixtures/staff-sessions/vacia.json
+        "400":
+          description: "`VALIDATION_ERROR`: falta from/to o el rango no es de 1 a 62 días"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+    post:
+      operationId: createStaffClassSessions
+      summary: Programar una clase o una serie semanal
+      description: |
+        Solo owner o manager. Responde la lista de sesiones creadas (una, o todas las de la serie).
+      x-historias: [BE-702]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/StaffClassSessionInput"}
+      responses:
+        "201":
+          description: Sesiones creadas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/StaffClassSession"}
+        "400":
+          description: "Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+        "409":
+          description: "`ROOM_BUSY`: el salón ya tiene una sesión programada que se empalma (`Error`)"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+
+  /api/staff/gyms/{gymId}/sessions/{sessionId}/cancel/:
+    post:
+      operationId: cancelStaffClassSession
+      summary: Cancelar una clase o esta y las siguientes de su serie
+      description: |
+        Solo owner o manager. Cancela, audita y avisa por correo a los socios con reserva. Las reservas no se borran.
+      x-historias: [BE-702]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+        - in: path
+          name: sessionId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/StaffClassSessionCancelInput"}
+      responses:
+        "200":
+          description: Ids cancelados
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffClassSessionCancelResult"
+              examples:
+                una-sesion:
+                  summary: Solo esta clase
+                  externalValue: ../../mocks/fixtures/session-cancel/una-sesion.json
+                serie:
+                  summary: Esta y las siguientes de la serie
+                  externalValue: ../../mocks/fixtures/session-cancel/serie.json
+        "400":
+          description: "Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+        "409":
+          description: "`ALREADY_CANCELLED`: la clase ya estaba cancelada (`Error`)"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+
+  /api/staff/gyms/{gymId}/sessions/{sessionId}/reservations/:
+    get:
+      operationId: listStaffSessionReservations
+      summary: Socios con reserva confirmada en una clase
+      description: |
+        Lectura: owner, manager, recepción y superadmin de una sucursal autorizada. Escritura: solo owner. Solo reservas `booked`, por orden de reserva.
+      x-historias: [BE-703]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+        - in: path
+          name: sessionId
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Reservas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/StaffSessionReservation"}
+              examples:
+                lista:
+                  summary: Dos socios
+                  externalValue: ../../mocks/fixtures/session-reservations/lista.json
+                vacia:
+                  summary: Sin reservas
+                  externalValue: ../../mocks/fixtures/session-reservations/vacia.json
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+
+  /api/staff/gyms/{gymId}/access-areas/:
+    get:
+      operationId: listAccessAreas
+      summary: Áreas de acceso de la sucursal con su horario por día
+      description: |
+        Owner, manager o recepción de la sucursal (el superadmin no).
+      x-historias: [BE-601]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Áreas ordenadas por nombre
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/AccessArea"}
+              examples:
+                lista:
+                  summary: Área con horario y área 24 horas
+                  externalValue: ../../mocks/fixtures/access-areas/lista.json
+                vacia:
+                  summary: Sin áreas
+                  externalValue: ../../mocks/fixtures/access-areas/vacia.json
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+    post:
+      operationId: createAccessArea
+      summary: Crear un área de acceso
+      description: |
+        Solo owner.
+      x-historias: [BE-601]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AccessAreaInput"}
+      responses:
+        "201":
+          description: Área creada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessArea"
+        "400":
+          description: "Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+
+  /api/staff/gyms/{gymId}/access-areas/{areaId}/:
+    put:
+      operationId: updateAccessArea
+      summary: Reemplazar un área de acceso (horario y planes)
+      description: |
+        Solo owner.
+      x-historias: [BE-601]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+        - in: path
+          name: areaId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AccessAreaInput"}
+      responses:
+        "200":
+          description: Área actualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessArea"
+        "400":
+          description: "Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+
+  /api/staff/gyms/{gymId}/closures/:
+    get:
+      operationId: listAccessClosures
+      summary: Cierres programados de la sucursal, del más reciente al más antiguo
+      description: |
+        Owner, manager o recepción de la sucursal (el superadmin no). Incluye los cancelados.
+      x-historias: [BE-602]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Cierres
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/AccessClosure"}
+              examples:
+                lista:
+                  summary: Cierre de un área y cierre de emergencia cancelado
+                  externalValue: ../../mocks/fixtures/access-closures/lista.json
+                vacia:
+                  summary: Sin cierres
+                  externalValue: ../../mocks/fixtures/access-closures/vacia.json
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+    post:
+      operationId: createAccessClosure
+      summary: Programar un cierre de un área o de toda la sucursal
+      description: |
+        Solo owner o manager.
+      x-historias: [BE-602]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AccessClosureInput"}
+      responses:
+        "201":
+          description: Cierre creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessClosure"
+        "400":
+          description: "Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+
+  /api/staff/gyms/{gymId}/closures/{closureId}/cancel/:
+    post:
+      operationId: cancelAccessClosure
+      summary: Cancelar un cierre programado
+      description: |
+        Solo owner o manager. Sin cuerpo.
+      x-historias: [BE-602]
+      x-estado: existe
+      parameters:
+        - in: path
+          name: gymId
+          required: true
+          schema: {type: integer}
+        - in: path
+          name: closureId
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: "Cierre con `cancelled: true`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessClosure"
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+        "404": {$ref: "#/components/responses/NoEncontrado"}
+        "409":
+          description: "`ALREADY_CANCELLED` (`Error`)"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+
+  /api/access/validate/:
+    post:
+      operationId: validateAccess
+      summary: El lector valida un QR y registra el check-in
+      description: |
+        Lo llama el lector o gateway, no una persona: se autentica con la cabecera `X-Device-Key` (no usa Clerk). Siempre responde 200 con la decisión, también cuando deniega (`allowed: false`). Idempotente por (dispositivo, `event_id`). Una credencial inválida o un QR de otra sucursal se deniegan con 200 (`invalid_credential`, `wrong_gym`).
+      x-historias: [BE-603, BE-604, BE-606]
+      x-estado: existe
+      security:
+        - deviceKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AccessValidateInput"}
+      responses:
+        "200":
+          description: Decisión de acceso
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessDecision"
+              examples:
+                permitido:
+                  summary: Entrada permitida
+                  externalValue: ../../mocks/fixtures/access-validate/permitido.json
+                rebote:
+                  summary: Mismo socio en el mismo lector en menos de 15 s
+                  externalValue: ../../mocks/fixtures/access-validate/rebote.json
+                repetido:
+                  summary: Evento ya procesado, deniega por adeudo
+                  externalValue: ../../mocks/fixtures/access-validate/repetido.json
+                area-cerrada:
+                  summary: Zona cerrada
+                  externalValue: ../../mocks/fixtures/access-validate/area-cerrada.json
+                credencial-invalida:
+                  summary: QR vencido o alterado
+                  externalValue: ../../mocks/fixtures/access-validate/credencial-invalida.json
+        "400":
+          description: "`event_id` no es UUID o `scanned_at` sin zona horaria. Formato `Error` (`VALIDATION_ERROR`)"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401":
+          description: Falta `X-Device-Key`, es inválida o el dispositivo está revocado o inactivo. Formato `Error` (`NOT_AUTHENTICATED`)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "403":
+          description: Credencial válida pero no es un dispositivo (`Error`, `FORBIDDEN`)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/staff/charges/{charge_id}/refund/:
+    post:
+      operationId: refundCharge
+      summary: Reembolsar un cargo pagado según un caso de reembolso
+      description: |
+        Owner, o gerente si el caso lo autoriza (`authorized_role: manager`). El caso fija el
+        porcentaje por concepto y el plazo desde el pago; el servidor calcula el monto y crea el
+        Refund en Stripe (idempotente por cargo). `reason` es obligatorio y va a auditoría.
+        Errores 409: `ALREADY_REFUNDED`, `NOT_REFUNDABLE`, `REFUND_NOT_APPLICABLE`,
+        `REFUND_WINDOW_CLOSED`, `STRIPE_NOT_CONFIGURED`. 404: `NOT_FOUND` (cargo) o
+        `REFUND_CASE_NOT_FOUND`. 502: `STRIPE_UNAVAILABLE`, `STRIPE_REFUND_FAILED`.
+      x-historias: [BE-507, ADM-107]
+      x-estado: existe
+      parameters:
+        - name: charge_id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundInput"
+      responses:
+        "201":
+          description: Cargo reembolsado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundResult"
+              examples:
+                reembolsado:
+                  externalValue: ../../mocks/fixtures/refund-result/reembolsado.json
+        "400":
+          description: Falta el caso o el motivo (`VALIDATION_ERROR`, con `detail.fields`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          description: No reembolsable (ver códigos en la descripción)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                plazo-vencido:
+                  externalValue: ../../mocks/fixtures/errors/reembolso-plazo-vencido.json
+        "502":
+          description: Stripe no pudo hacer la devolución (`STRIPE_UNAVAILABLE` o `STRIPE_REFUND_FAILED`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/staff/gyms/{gym_id}/billing/risk/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    get:
+      operationId: getBillingRisk
+      summary: Socios en gracia o suspendidos por falta de pago
+      description: |
+        Owner, gerente y recepción de la sucursal. Primero los suspendidos, luego por fin de gracia
+        y nombre. `owes` incluye el cargo de reconexión si está habilitado.
+      x-historias: [BE-801, ADM-502]
+      x-estado: existe
+      responses:
+        "200":
+          description: Socios en riesgo
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/BillingRiskRow"}
+              examples:
+                con-riesgo:
+                  externalValue: ../../mocks/fixtures/billing-risk/con-riesgo.json
+                vacio:
+                  externalValue: ../../mocks/fixtures/billing-risk/vacio.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+  /api/staff/gyms/{gym_id}/payments/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    get:
+      operationId: listStaffPayments
+      summary: Cobros de la sucursal en un periodo, con folio y datos de Stripe
+      description: |
+        Owner y gerente. Filtra por `due_date` entre `from` y `to` (YYYY-MM-DD; por defecto los
+        últimos 30 días hasta hoy en la zona de la sucursal; máximo 366 días). Excluye cancelados.
+        Un pago puede cubrir varios cargos: `fee`, `net` y `payout` son del pago completo y llegan
+        `null` hasta que Stripe los publica.
+      x-historias: [BE-801, ADM-501]
+      x-estado: existe
+      parameters:
+        - {in: query, name: from, schema: {type: string, format: date}}
+        - {in: query, name: to, schema: {type: string, format: date}}
+      responses:
+        "200":
+          description: Cobros y totales por estado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffPayments"
+              examples:
+                con-cobros:
+                  externalValue: ../../mocks/fixtures/staff-payments/con-cobros.json
+                vacio:
+                  externalValue: ../../mocks/fixtures/staff-payments/vacio.json
+        "400":
+          description: Fechas o rango no válidos (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+  /api/staff/gyms/{gym_id}/billing/export/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    get:
+      operationId: exportBillingMonth
+      summary: Pagos del mes con folio, base e IVA (factura global y CFDI)
+      description: |
+        Owner y gerente. `month=YYYY-MM` (por defecto el mes actual de la sucursal). Una fila por
+        cargo pagado; `base = total / 1.16` e `iva = total - base`, a centavos. Con `download=csv`
+        responde un archivo `text/csv` UTF-8 con BOM y encabezados en español
+        (`Folio, Fecha de pago, Socio, Correo, Concepto, Total, Base, IVA, Forma de pago, Referencia`),
+        nombre `facturacion-{gym_id}-{month}.csv`.
+      x-historias: [BE-802, ADM-504]
+      x-estado: existe
+      parameters:
+        - {in: query, name: month, schema: {type: string, pattern: "^\\d{4}-\\d{2}$"}}
+        - in: query
+          name: download
+          schema: {type: string, enum: [csv]}
+      responses:
+        "200":
+          description: Filas del mes (JSON) o archivo CSV
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceExport"
+              examples:
+                con-pagos:
+                  externalValue: ../../mocks/fixtures/invoice-export/con-pagos.json
+                vacio:
+                  externalValue: ../../mocks/fixtures/invoice-export/vacio.json
+            text/csv:
+              schema: {type: string}
+        "400":
+          description: Mes no válido (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+  /api/staff/gyms/{gym_id}/reports/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    get:
+      operationId: getDailyReports
+      summary: Accesos, rechazos, altas e ingresos por día
+      description: |
+        Owner y gerente. `from`/`to` (YYYY-MM-DD; por defecto los últimos 7 días; máximo 93).
+        Devuelve una fila por día del rango, en orden, en la zona de la sucursal.
+      x-historias: [BE-803, ADM-601]
+      x-estado: existe
+      parameters:
+        - {in: query, name: from, schema: {type: string, format: date}}
+        - {in: query, name: to, schema: {type: string, format: date}}
+      responses:
+        "200":
+          description: Un renglón por día
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/DailyReportRow"}
+              examples:
+                semana:
+                  externalValue: ../../mocks/fixtures/daily-reports/semana.json
+        "400":
+          description: Fechas o rango no válidos (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+  /api/staff/audit/:
+    get:
+      operationId: listAudit
+      summary: Bitácora de la organización (solo owner)
+      description: |
+        Más reciente primero, 50 por página. `before` pagina por id (usa `next_before` de la
+        respuesta anterior). `action` filtra por prefijo (por ejemplo `charge.`). `gym_id` filtra por sucursal.
+      x-historias: [BE-007, ADM-702]
+      x-estado: existe
+      parameters:
+        - {in: query, name: gym_id, schema: {type: integer}}
+        - {in: query, name: action, schema: {type: string}}
+        - {in: query, name: before, schema: {type: integer}}
+      responses:
+        "200":
+          description: Página de la bitácora
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditPage"
+              examples:
+                con-mas:
+                  externalValue: ../../mocks/fixtures/audit/con-mas.json
+                ultima-pagina:
+                  externalValue: ../../mocks/fixtures/audit/ultima-pagina.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+  /api/staff/gyms/{gym_id}/charge-concepts/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    get:
+      operationId: listChargeConcepts
+      summary: Conceptos de cobro suelto de la sucursal
+      description: Owner, gerente y recepción pueden leer; solo el owner escribe. Incluye inactivos, por id.
+      x-historias: [BE-301, ADM-302]
+      x-estado: existe
+      responses:
+        "200":
+          description: Conceptos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ChargeConcept"}
+              examples:
+                con-conceptos:
+                  externalValue: ../../mocks/fixtures/charge-concepts/con-conceptos.json
+                vacio:
+                  externalValue: ../../mocks/fixtures/charge-concepts/vacio.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    post:
+      operationId: createChargeConcept
+      summary: Crear un concepto de cobro (solo owner)
+      description: No puede haber dos conceptos activos con el mismo nombre (sin distinguir mayúsculas). Campos desconocidos dan 400.
+      x-historias: [BE-301, ADM-302]
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargeConceptInput"
+      responses:
+        "201":
+          description: Concepto creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChargeConcept"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`, con `detail.fields`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+  /api/staff/gyms/{gym_id}/charge-concepts/{id}/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    put:
+      operationId: updateChargeConcept
+      summary: Reemplazar un concepto de cobro (solo owner)
+      x-historias: [BE-301, ADM-302]
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargeConceptInput"
+      responses:
+        "200":
+          description: Concepto actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChargeConcept"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+  /api/staff/gyms/{gym_id}/refund-cases/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    get:
+      operationId: listRefundCases
+      summary: Casos de reembolso de la sucursal
+      description: Vacío por defecto (sin casos no hay reembolsos). Lectura para todo el staff; escribe el owner.
+      x-historias: [BE-305, ADM-305]
+      x-estado: existe
+      responses:
+        "200":
+          description: Casos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/RefundCase"}
+              examples:
+                con-casos:
+                  externalValue: ../../mocks/fixtures/refund-cases/con-casos.json
+                vacio:
+                  externalValue: ../../mocks/fixtures/refund-cases/vacio.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    post:
+      operationId: createRefundCase
+      summary: Crear un caso de reembolso (solo owner)
+      description: Al menos un porcentaje debe ser mayor a 0. Campos desconocidos dan 400.
+      x-historias: [BE-305, ADM-305]
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundCaseInput"
+      responses:
+        "201":
+          description: Caso creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundCase"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                sin-porcentaje:
+                  externalValue: ../../mocks/fixtures/errors/refund-case-sin-porcentaje.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+  /api/staff/gyms/{gym_id}/refund-cases/{id}/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    put:
+      operationId: updateRefundCase
+      summary: Reemplazar un caso de reembolso (solo owner)
+      x-historias: [BE-305, ADM-305]
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundCaseInput"
+      responses:
+        "200":
+          description: Caso actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundCase"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+  /api/staff/gyms/{gym_id}/reason-codes/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+    get:
+      operationId: listReasonCodes
+      summary: Catálogo de motivos de la sucursal
+      description: Motivos para rechazo de identidad, rescisión, apertura remota y entrada manual. Lectura para todo el staff; escribe el owner.
+      x-historias: [BE-108, ADM-308]
+      x-estado: existe
+      responses:
+        "200":
+          description: Motivos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ReasonCode"}
+              examples:
+                con-motivos:
+                  externalValue: ../../mocks/fixtures/reason-codes/con-motivos.json
+                vacio:
+                  externalValue: ../../mocks/fixtures/reason-codes/vacio.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    post:
+      operationId: createReasonCode
+      summary: Crear un motivo (solo owner)
+      description: No se repite un motivo activo con el mismo `use` y nombre (sin distinguir mayúsculas).
+      x-historias: [BE-108, ADM-308]
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonCodeInput"
+      responses:
+        "201":
+          description: Motivo creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReasonCode"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+  /api/staff/gyms/{gym_id}/reason-codes/{id}/:
+    parameters:
+      - $ref: "#/components/parameters/GymId"
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    put:
+      operationId: updateReasonCode
+      summary: Reemplazar un motivo (solo owner)
+      x-historias: [BE-108, ADM-308]
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonCodeInput"
+      responses:
+        "200":
+          description: Motivo actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReasonCode"
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+  /api/staff/tenant/stripe/:
+    get:
+      operationId: getTenantStripe
+      summary: Estado de la conexión con Stripe de la organización (solo owner)
+      description: La llave nunca se devuelve.
+      x-estado: existe
+      responses:
+        "200":
+          description: Estado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantStripe"
+              examples:
+                sin-configurar:
+                  externalValue: ../../mocks/fixtures/tenant-stripe/sin-configurar.json
+                configurado:
+                  externalValue: ../../mocks/fixtures/tenant-stripe/configurado.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+    put:
+      operationId: putTenantStripe
+      summary: Guardar la llave secreta de Stripe y crear el webhook (solo owner)
+      description: |
+        Acepta `sk_live_`, `sk_test_`, `rk_live_` o `rk_test_`. Se guarda cifrada y se crea el webhook
+        en la cuenta del tenant. Requiere `API_PUBLIC_URL` https en el servidor. Si falla, el tenant
+        queda como estaba. OJO: el error 400 sale en formato DRF `{secret_key: ["..."]}`, no `{code,message,detail}`.
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantStripeInput"
+      responses:
+        "200":
+          description: Configurado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantStripe"
+        "400":
+          description: Llave no válida o Stripe no pudo crear el webhook
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  secret_key:
+                    description: Mensaje de error (formato DRF; ver notas del contrato)
+                    oneOf:
+                      - {type: string}
+                      - {type: array, items: {type: string}}
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+  /api/me/memberships/{member_id}/extend/:
+    parameters:
+      - name: member_id
+        in: path
+        required: true
+        schema: {type: integer}
+    get:
+      operationId: getExtensionOffer
+      summary: Oferta de días extra de un plan de pago único vencido
+      description: |
+        Del socio autenticado. `can_extend` solo es true si el plan lo permite, ya venció, no hay otra
+        membresía vigente y el gimnasio recibe pagos en línea. `day_price` es `null` si no aplica.
+      x-historias: [BE-310]
+      x-estado: existe
+      responses:
+        "200":
+          description: Oferta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExtensionOffer"
+              examples:
+                disponible:
+                  externalValue: ../../mocks/fixtures/extension-offer/disponible.json
+                no-disponible:
+                  externalValue: ../../mocks/fixtures/extension-offer/no-disponible.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    post:
+      operationId: startExtension
+      summary: Comprar días extra; devuelve la URL de Checkout de Stripe
+      description: |
+        Crea el cargo de los días (anula compras abiertas previas). El pago se aplica con
+        `pay/finish/` o el webhook. 409: `EXTENSION_UNAVAILABLE`, `PAYMENTS_UNAVAILABLE`.
+      x-historias: [BE-310]
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExtensionInput"
+      responses:
+        "200":
+          description: URL de Checkout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExtensionCheckout"
+        "400":
+          description: Días fuera de rango (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          description: No se pueden comprar días (`EXTENSION_UNAVAILABLE` o `PAYMENTS_UNAVAILABLE`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/me/onboarding/:
+    get:
+      operationId: getOnboarding
+      summary: Checklist del alta del socio, una entrada por sucursal
+      description: Cuenta, pago e identidad validada en mostrador. `gym` filtra por sucursal.
+      x-historias: [BE-206, APP-108]
+      x-estado: existe
+      parameters:
+        - {in: query, name: gym, schema: {type: integer}}
+      responses:
+        "200":
+          description: Una entrada por sucursal del cliente (ordenadas por nombre de sucursal)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Onboarding"}
+              examples:
+                pendiente-identidad:
+                  externalValue: ../../mocks/fixtures/onboarding/pendiente-identidad.json
+                completo:
+                  externalValue: ../../mocks/fixtures/onboarding/completo.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+  /api/me/memberships/{member_id}/legal-pending/:
+    parameters:
+      - name: member_id
+        in: path
+        required: true
+        schema: {type: integer}
+    get:
+      operationId: getLegalPending
+      summary: Contrato y aviso vigentes que el socio aún no acepta
+      x-estado: existe
+      responses:
+        "200":
+          description: Documentos por reaceptar (vacío si no hay)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/MemberLegalDocument"}
+              examples:
+                por-reaceptar:
+                  externalValue: ../../mocks/fixtures/legal-pending/por-reaceptar.json
+                vacio:
+                  externalValue: ../../mocks/fixtures/legal-pending/vacio.json
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    post:
+      operationId: acceptLegalPending
+      summary: Registrar la reaceptación de las versiones vigentes
+      description: |
+        `accepted` debe traer exactamente la versión vigente de cada documento pendiente. Si cambió,
+        409 `DOCUMENTS_OUTDATED` con `detail.documents` (versiones vigentes) y `detail.stale`.
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegalPendingAccept"
+      responses:
+        "200":
+          description: Lo aceptado y lo que sigue pendiente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalPendingResult"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          description: Los documentos cambiaron (`DOCUMENTS_OUTDATED`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                desactualizados:
+                  externalValue: ../../mocks/fixtures/errors/documentos-desactualizados.json
+  /api/public/brand/:
+    get:
+      operationId: getPublicBrand
+      summary: Marca de la cadena por dominio o slug, sin autenticar
+      description: |
+        Para pintar login y encabezados antes de iniciar sesión. Enviar `domain` (se ignora el puerto)
+        o `slug`. Solo organizaciones activas. Si no existe responde 404 `NOT_FOUND` en formato `Error`.
+      x-historias: [BE-105]
+      x-estado: existe
+      security: []
+      parameters:
+        - {in: query, name: domain, schema: {type: string}}
+        - {in: query, name: slug, schema: {type: string}}
+      responses:
+        "200":
+          description: Marca pública
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicBrand"
+              examples:
+                con-colores:
+                  externalValue: ../../mocks/fixtures/public-brand/con-colores.json
+                colores-axessa:
+                  externalValue: ../../mocks/fixtures/public-brand/colores-axessa.json
+        "404":
+          description: No hay cadena con ese dominio o slug
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail: {type: string}
+  /api/me/clerk/:
+    get:
+      operationId: getMeClerk
+      summary: Datos crudos del usuario en Clerk (solo depuración)
+      description: Devuelve tal cual el usuario de la API de Clerk (incluye cuenta de Google). No usar en pantallas.
+      x-estado: existe
+      responses:
+        "200":
+          description: Objeto de Clerk sin transformar
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+  /api/staff/gyms/{gymId}/members/:
+    get:
+      operationId: listStaffGymMembers
+      summary: Socios de una sucursal con su estado de validación de identidad
+      description: |
+        Owner, gerente, recepción (y superadmin) de la sucursal; la consulta es 404 si la sucursal no está
+        entre las autorizadas. Ordenados por alta. Un valor de `verification` distinto de los listados se ignora.
+      x-historias: [ADM-201]
+      x-estado: existe
+      parameters:
+        - {in: path, name: gymId, required: true, schema: {type: integer}}
+        - in: query
+          name: verification
+          required: false
+          schema: {type: string, enum: [pending, verified, rejected]}
+      responses:
+        "200":
+          description: Socios
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/StaffMember'}
+              examples:
+                con-socios:
+                  externalValue: ../../mocks/fixtures/staff-members/con-socios.json
+                vacio:
+                  externalValue: ../../mocks/fixtures/staff-members/vacio.json
+        "401": {$ref: '#/components/responses/NoAutenticado'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+  /api/staff/members/{memberId}/profile/:
+    get:
+      operationId: getStaffMemberProfile
+      summary: Ficha del socio para el staff (suscripción, cargos, visitas, contrato, invitados)
+      description: Owner, gerente y recepción de la sucursal del socio. 404 si el socio no es de sus sucursales.
+      x-historias: [BE-510, ADM-101]
+      x-estado: existe
+      parameters:
+        - {in: path, name: memberId, required: true, schema: {type: integer}}
+      responses:
+        "200":
+          description: Ficha
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMemberProfile'}
+              examples:
+                activo:
+                  externalValue: ../../mocks/fixtures/staff-member-profile/activo.json
+                suspendido-sin-suscripcion:
+                  externalValue: ../../mocks/fixtures/staff-member-profile/sin-suscripcion.json
+        "401": {$ref: '#/components/responses/NoAutenticado'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+  /api/staff/members/{memberId}/rescind/:
+    post:
+      operationId: rescindStaffMember
+      summary: Rescindir la membresía con motivo
+      description: |
+        Solo owner y gerente. Cancela los cargos pendientes o fallidos y termina la suscripción de inmediato.
+        409 `NO_SUBSCRIPTION` si no tiene una membresía vigente.
+      x-historias: [BE-505, ADM-105]
+      x-estado: existe
+      parameters:
+        - {in: path, name: memberId, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StaffMemberLifecycleInput'}
+      responses:
+        "200":
+          description: Membresía rescindida
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMemberLifecycleResult'}
+        "400":
+          description: Motivo inválido (`VALIDATION_ERROR`, `detail.fields.reason`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+        "409":
+          description: Sin membresía vigente (`NO_SUBSCRIPTION`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+              examples:
+                sin-suscripcion:
+                  externalValue: ../../mocks/fixtures/errors/member-no-subscription.json
+  /api/staff/members/{memberId}/suspend/:
+    post:
+      operationId: suspendStaffMember
+      summary: Suspender la membresía administrativamente, con motivo
+      description: Solo owner y gerente. Solo desde `active` o `canceling`; queda con `suspension_reason` = `administrativa`.
+      x-historias: [BE-505]
+      x-estado: existe
+      parameters:
+        - {in: path, name: memberId, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StaffMemberLifecycleInput'}
+      responses:
+        "200":
+          description: Membresía suspendida
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMemberLifecycleResult'}
+        "400":
+          description: Motivo inválido (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+        "409":
+          description: Estado que no lo permite (`NO_SUBSCRIPTION`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/staff/members/{memberId}/restore/:
+    post:
+      operationId: restoreStaffMember
+      summary: Levantar una suspensión administrativa, con motivo
+      description: |
+        Solo owner y gerente. Solo para suspensiones `administrativa`; la suspensión por falta de pago
+        se levanta con la reconexión (409 `NOT_ADMIN_SUSPENSION`). 409 `NO_SUBSCRIPTION` si no está suspendida.
+      x-historias: [BE-505]
+      x-estado: existe
+      parameters:
+        - {in: path, name: memberId, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StaffMemberLifecycleInput'}
+      responses:
+        "200":
+          description: Membresía reactivada
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMemberLifecycleResult'}
+        "400":
+          description: Motivo inválido (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+        "409":
+          description: "`NO_SUBSCRIPTION` o `NOT_ADMIN_SUSPENSION`"
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/staff/members/{memberId}/documents/:
+    post:
+      operationId: uploadStaffMemberDocument
+      summary: Subir foto o identificación del socio (multipart)
+      description: |
+        Owner, gerente y recepción de la sucursal del socio (el superadmin no). Reemplaza el documento previo
+        del mismo `kind`. Responde el socio actualizado.
+      x-historias: [ADM-201]
+      x-estado: existe
+      parameters:
+        - {in: path, name: memberId, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/StaffMemberDocumentUpload'}
+      responses:
+        "201":
+          description: Documento guardado
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMember'}
+        "400":
+          description: Falta el archivo, tipo inválido, formato no permitido o mayor a 8 MB (`Error`, `VALIDATION_ERROR` con `detail.fields.file`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMemberFieldErrors'}
+              examples:
+                formato:
+                  externalValue: ../../mocks/fixtures/staff-member-field-errors/formato-no-permitido.json
+        "401": {$ref: '#/components/responses/NoAutenticado'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+  /api/staff/members/{memberId}/documents/{documentId}/file/:
+    get:
+      operationId: getStaffMemberDocumentFile
+      summary: Descargar el archivo de un documento del socio
+      description: Binario (imagen o PDF según el contenido), con `Cache-Control private, no-store`. Nunca tiene URL pública; requiere el bearer.
+      x-historias: [ADM-201]
+      x-estado: existe
+      parameters:
+        - {in: path, name: memberId, required: true, schema: {type: integer}}
+        - {in: path, name: documentId, required: true, schema: {type: integer}}
+      responses:
+        "200":
+          description: Archivo
+          content:
+            image/jpeg: {schema: {type: string, format: binary}}
+            image/png: {schema: {type: string, format: binary}}
+            image/webp: {schema: {type: string, format: binary}}
+            application/pdf: {schema: {type: string, format: binary}}
+        "401": {$ref: '#/components/responses/NoAutenticado'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+  /api/staff/members/{memberId}/verify/:
+    post:
+      operationId: verifyStaffMember
+      summary: Validar la identidad del socio
+      description: |
+        Owner, gerente y recepción. Exige foto e identificación (INE por ambos lados o pasaporte). Idempotente
+        si ya está validado. También reactiva a un socio rechazado. Sin cuerpo.
+      x-historias: [ADM-201]
+      x-estado: existe
+      parameters:
+        - {in: path, name: memberId, required: true, schema: {type: integer}}
+      responses:
+        "200":
+          description: Socio validado
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMember'}
+        "401": {$ref: '#/components/responses/NoAutenticado'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+        "409":
+          description: Faltan documentos. No usa el formato `Error`.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMemberVerifyConflict'}
+              examples:
+                faltan:
+                  externalValue: ../../mocks/fixtures/staff-member-verify-conflict/faltan-documentos.json
+  /api/staff/members/{memberId}/reject/:
+    post:
+      operationId: rejectStaffMember
+      summary: Rechazar la identidad del socio (solo gerente u owner)
+      description: Idempotente si ya está rechazado. `reason` debe ser del catálogo.
+      x-historias: [ADM-201]
+      x-estado: existe
+      parameters:
+        - {in: path, name: memberId, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StaffMemberRejectInput'}
+      responses:
+        "200":
+          description: Socio rechazado
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMember'}
+        "400":
+          description: "Motivo fuera del catálogo (`Error`, `VALIDATION_ERROR` con `detail.fields.reason`)"
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffMemberFieldErrors'}
+        "401": {$ref: '#/components/responses/NoAutenticado'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+  /api/platform/tenants/:
+    get:
+      operationId: listPlatformTenants
+      summary: Organizaciones de la plataforma (consola del superadmin)
+      description: Solo superadmin. Ordenadas por nombre.
+      x-historias: [BE-107, ADM-801]
+      x-estado: existe
+      responses:
+        "200":
+          description: Organizaciones
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/PlatformTenant'}
+              examples:
+                con-organizaciones:
+                  externalValue: ../../mocks/fixtures/platform-tenants/con-organizaciones.json
+        "401": {$ref: '#/components/responses/NoAutenticado'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+    post:
+      operationId: createPlatformTenant
+      summary: Dar de alta una organización e invitar a su owner
+      description: |
+        Solo superadmin. Envía la invitación al correo del owner. Con la misma `Idempotency-Key` (mínimo 8
+        caracteres) del mismo superadmin responde 200 con la organización ya creada en vez de 201.
+        `slug` se genera del nombre. Sin `Idempotency-Key` válida: 400 `VALIDATION_ERROR`.
+      x-historias: [BE-107, ADM-801]
+      x-estado: existe
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, minLength: 8}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PlatformTenantCreate'}
+      responses:
+        "200":
+          description: Repetición con la misma llave; devuelve la organización existente
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformTenant'}
+        "201":
+          description: Organización creada
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformTenant'}
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`, con `detail.fields`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        "401": {$ref: '#/components/responses/NoAutenticado'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "409":
+          description: El correo ya tiene una asignación de personal (`STAFF_EMAIL_UNAVAILABLE`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/platform/tenants/{tenantId}/:
+    put:
+      operationId: updatePlatformTenant
+      summary: Editar nombre, límite de sucursales, estado, slug o dominio de una organización
+      description: |
+        Solo superadmin. Actualización parcial pese al verbo PUT: solo se cambian los campos enviados.
+        `reason` es obligatorio. Campos desconocidos: 400. `gym_limit` no puede quedar por debajo de las
+        sucursales existentes (409 `GYM_LIMIT_BELOW_USAGE`); `slug`/`domain` repetidos: 409 `IDENTIFIER_TAKEN`.
+      x-historias: [BE-107, ADM-801]
+      x-estado: existe
+      parameters:
+        - {in: path, name: tenantId, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PlatformTenantUpdate'}
+      responses:
+        "200":
+          description: Organización actualizada
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformTenant'}
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        "401": {$ref: '#/components/responses/NoAutenticado'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404":
+          description: No existe la organización (`NOT_FOUND`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        "409":
+          description: "`GYM_LIMIT_BELOW_USAGE` o `IDENTIFIER_TAKEN`"
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+              examples:
+                identificador-ocupado:
+                  externalValue: ../../mocks/fixtures/errors/tenant-identifier-taken.json
+  /api/platform/devices/:
+    get:
+      operationId: listPlatformDevices
+      summary: Dispositivos (lectores y gateways) de todas las organizaciones
+      description: Solo superadmin. Filtro opcional `gym_id`. Ordenados por organización y nombre. Nunca incluye `api_key`.
+      x-historias: [BE-609, ADM-802]
+      x-estado: existe
+      parameters:
+        - in: query
+          name: gym_id
+          required: false
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Dispositivos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/PlatformDevice'}
+              examples:
+                con-dispositivos:
+                  externalValue: ../../mocks/fixtures/platform-devices/con-dispositivos.json
+        "401": {$ref: '#/components/responses/NoAutenticado'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+    post:
+      operationId: createPlatformDevice
+      summary: Dar de alta un dispositivo; devuelve su API key una sola vez
+      x-historias: [BE-609, ADM-802]
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PlatformDeviceCreate'}
+      responses:
+        "201":
+          description: Dispositivo creado, con `api_key` en claro
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformDevice'}
+              examples:
+                creado:
+                  externalValue: ../../mocks/fixtures/platform-device/creado.json
+        "400":
+          description: Errores por campo (`VALIDATION_ERROR`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        "401": {$ref: '#/components/responses/NoAutenticado'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+  /api/platform/devices/{deviceId}/{action}/:
+    post:
+      operationId: platformDeviceAction
+      summary: Revocar un dispositivo o rotar su API key
+      description: |
+        Solo superadmin, sin cuerpo. `revoke` deja el dispositivo inactivo (idempotente) y devuelve el
+        dispositivo sin `api_key`. `rotate-key` genera otra y la devuelve una sola vez; falla con 409
+        `DEVICE_REVOKED` si está revocado. Otra `action`: 404 `NOT_FOUND`.
+      x-historias: [BE-609, ADM-802]
+      x-estado: existe
+      parameters:
+        - {in: path, name: deviceId, required: true, schema: {type: integer}}
+        - in: path
+          name: action
+          required: true
+          schema: {type: string, enum: [revoke, rotate-key]}
+      responses:
+        "200":
+          description: Dispositivo actualizado
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformDevice'}
+        "401": {$ref: '#/components/responses/NoAutenticado'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404":
+          description: Dispositivo o acción inexistente (`NOT_FOUND`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        "409":
+          description: Dispositivo revocado (`DEVICE_REVOKED`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+              examples:
+                revocado:
+                  externalValue: ../../mocks/fixtures/errors/device-revoked.json
 components:
   parameters:
     GymId:
@@ -2046,6 +3944,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Token de sesión de Clerk (`getToken()`).
+    deviceKey:
+      type: apiKey
+      in: header
+      name: X-Device-Key
+      description: API key del lector o gateway (se guarda solo su hash).
   responses:
     NoAutenticado:
       description: Sin sesión válida
@@ -3859,3 +5762,873 @@ components:
             - "null"
         simulation:
           type: boolean
+    ClassRoom:
+      type: object
+      additionalProperties: false
+      required: [id, name, capacity, opens_at, closes_at, is_active]
+      properties:
+        id: {type: integer}
+        name: {type: string, maxLength: 120}
+        capacity: {type: integer, minimum: 1, description: Aforo máximo; ninguna clase ni sus reservas lo superan.}
+        opens_at: {type: string, pattern: '^\d{2}:\d{2}$', description: Hora local HH:MM}
+        closes_at: {type: string, pattern: '^\d{2}:\d{2}$', description: Hora local HH:MM, posterior a opens_at}
+        is_active: {type: boolean}
+    ClassRoomInput:
+      type: object
+      additionalProperties: false
+      description: Cuerpo completo (PUT reemplaza). Campos desconocidos responden 400.
+      required: [name, capacity, opens_at, closes_at]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120, description: Único entre los salones activos de la sucursal (sin distinguir mayúsculas)}
+        capacity: {type: integer, minimum: 1}
+        opens_at: {type: string, pattern: '^\d{2}:\d{2}$'}
+        closes_at: {type: string, pattern: '^\d{2}:\d{2}$'}
+        is_active: {type: boolean, default: true}
+    ClassActivity:
+      type: object
+      additionalProperties: false
+      required: [id, name, instructor, minutes, capacity, plan_ids, is_active]
+      properties:
+        id: {type: integer}
+        name: {type: string, maxLength: 120}
+        instructor: {type: string, maxLength: 120}
+        minutes: {type: integer, minimum: 5}
+        capacity: {type: integer, minimum: 1}
+        plan_ids:
+          type: array
+          items: {type: integer}
+          description: Planes que pueden reservar, ordenados por id. Vacío = todos los planes. Los invitados nunca reservan.
+        is_active: {type: boolean}
+    ClassActivityInput:
+      type: object
+      additionalProperties: false
+      required: [name, instructor, minutes, capacity]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120, description: Único entre las actividades activas de la sucursal}
+        instructor: {type: string, minLength: 1, maxLength: 120}
+        minutes: {type: integer, minimum: 5}
+        capacity: {type: integer, minimum: 1}
+        plan_ids:
+          type: array
+          items: {type: integer}
+          default: []
+          description: Deben ser planes de la sucursal.
+        is_active: {type: boolean, default: true}
+    StaffClassSession:
+      type: object
+      additionalProperties: false
+      required: [id, activity, instructor, room, start, end, capacity, booked, status, series, cancel_reason]
+      properties:
+        id: {type: integer}
+        activity:
+          type: object
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id: {type: integer}
+            name: {type: string}
+        instructor: {type: string}
+        room:
+          type: object
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id: {type: integer}
+            name: {type: string}
+        start: {type: string, description: Fecha y hora local de la sucursal (YYYY-MM-DDTHH:MM)}
+        end: {type: string, description: Fecha y hora local de la sucursal (YYYY-MM-DDTHH:MM)}
+        capacity: {type: integer, minimum: 1}
+        booked: {type: integer, minimum: 0, description: Reservas confirmadas}
+        status:
+          type: string
+          enum: [scheduled, cancelled, concluded]
+          description: "`concluded` se deriva de la hora de fin; no se guarda."
+        series: {type: boolean, description: Pertenece a una serie semanal}
+        cancel_reason:
+          oneOf:
+            - type: "null"
+            - type: string
+    StaffClassSessionInput:
+      type: object
+      additionalProperties: false
+      description: Crea una sesión o, con `repeat_weekly`, una serie (máximo 120 sesiones).
+      required: [activity_id, room_id, start]
+      properties:
+        activity_id: {type: integer, description: Actividad activa de la sucursal}
+        room_id: {type: integer, description: Salón activo de la sucursal}
+        start: {type: string, description: Hora local de la sucursal, sin zona (YYYY-MM-DDTHH:MM). Fin = inicio + minutos de la actividad; debe caber en el horario del salón el mismo día.}
+        capacity: {type: integer, minimum: 1, description: Si se omite, el menor entre el cupo de la actividad y el aforo del salón. No puede superar el aforo.}
+        repeat_weekly: {type: boolean}
+        weekdays:
+          type: array
+          minItems: 1
+          items: {type: integer, minimum: 1, maximum: 7}
+          description: Obligatorio con repeat_weekly. 1 = lunes, 7 = domingo.
+        until: {type: string, format: date, description: Obligatorio con repeat_weekly; no anterior al día de `start`.}
+    StaffClassSessionCancelInput:
+      type: object
+      additionalProperties: true
+      required: [reason]
+      properties:
+        scope:
+          type: string
+          enum: [this, following]
+          default: this
+          description: "`following` cancela esta y las siguientes programadas de la serie (si no es serie, solo esta)."
+        reason: {type: string, minLength: 1, description: Motivo; se manda por correo a los socios con reserva.}
+    StaffClassSessionCancelResult:
+      type: object
+      additionalProperties: false
+      required: [cancelled]
+      properties:
+        cancelled:
+          type: array
+          items: {type: integer}
+          description: Ids de las sesiones canceladas.
+    StaffSessionReservation:
+      type: object
+      additionalProperties: false
+      required: [member_id, name, reserved_at]
+      properties:
+        member_id: {type: integer}
+        name: {type: string, description: Nombre completo del socio, o su correo si no tiene nombre.}
+        reserved_at: {type: string, format: date-time, description: UTC (ISO 8601)}
+    AccessAreaDay:
+      type: object
+      additionalProperties: false
+      required: [weekday, opens, closes]
+      properties:
+        weekday: {type: integer, minimum: 1, maximum: 7, description: 1 = lunes, 7 = domingo}
+        opens: {type: string, pattern: '^\d{2}:\d{2}$'}
+        closes: {type: string, pattern: '^\d{2}:\d{2}$', description: Posterior a opens}
+    AccessArea:
+      type: object
+      additionalProperties: false
+      required: [id, name, open_24h, is_active, plan_ids, days, devices]
+      properties:
+        id: {type: integer}
+        name: {type: string, maxLength: 120}
+        open_24h: {type: boolean}
+        is_active: {type: boolean}
+        plan_ids:
+          type: array
+          items: {type: integer}
+          description: Planes permitidos, ordenados por id. Vacío = todos.
+        days:
+          type: array
+          items: {$ref: '#/components/schemas/AccessAreaDay'}
+          description: Vacío si open_24h. Los días sin entrada se consideran cerrados.
+        devices: {type: integer, minimum: 0, description: Lectores activos asignados al área}
+    AccessAreaInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      description: Cuerpo completo (PUT reemplaza el horario y los planes). Con `open_24h` true, `days` debe ir vacío; si es false, `days` es obligatorio y no vacío.
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120, description: Único entre las áreas activas de la sucursal}
+        open_24h: {type: boolean, default: false}
+        days:
+          type: array
+          default: []
+          items: {$ref: '#/components/schemas/AccessAreaDay'}
+        plan_ids:
+          type: array
+          default: []
+          items: {type: integer}
+        is_active: {type: boolean, default: true}
+    AccessClosure:
+      type: object
+      additionalProperties: false
+      required: [id, area_id, area, start, end, emergency, reason, cancelled]
+      properties:
+        id: {type: integer}
+        area_id:
+          oneOf:
+            - type: "null"
+            - type: integer
+          description: null = toda la sucursal.
+        area:
+          oneOf:
+            - type: "null"
+            - type: string
+          description: Nombre del área; null si es de toda la sucursal.
+        start: {type: string, description: Hora local de la sucursal (YYYY-MM-DDTHH:MM)}
+        end: {type: string, description: Hora local de la sucursal (YYYY-MM-DDTHH:MM)}
+        emergency: {type: boolean}
+        reason: {type: string}
+        cancelled: {type: boolean}
+    AccessClosureInput:
+      type: object
+      additionalProperties: false
+      required: [start, end, reason]
+      properties:
+        area_id:
+          oneOf:
+            - type: "null"
+            - type: integer
+          description: Área de la sucursal; null u omitido = toda la sucursal.
+        start: {type: string, description: Hora local sin zona (YYYY-MM-DDTHH:MM). Un cierre normal exige al menos 48 horas de aviso.}
+        end: {type: string, description: Posterior a start}
+        emergency: {type: boolean, default: false, description: Exime del aviso de 48 horas.}
+        reason: {type: string, minLength: 1}
+    AccessValidateInput:
+      type: object
+      additionalProperties: true
+      required: [token, event_id]
+      properties:
+        token: {type: string, description: QR firmado (de `/api/access/qr/` o del pase de invitado)}
+        event_id: {type: string, format: uuid, description: Idempotencia por (dispositivo, event_id); repetirlo devuelve la misma decisión con `replayed`.}
+        scanned_at: {type: string, format: date-time, description: Con zona horaria. Si se omite, la hora del servidor.}
+    AccessDecisionReason:
+      type: string
+      enum: [ok, gym_suspended, member_inactive, identity_rejected, pending_validation, outside_hours, no_subscription, suspended, pending_card, overdue, maintenance_unpaid, invalid_credential, wrong_gym, daily_limit, no_accesses_left, pass_invalid, guest_pass_used, area_closed, area_not_allowed, host_blocked]
+    AccessDecision:
+      type: object
+      additionalProperties: false
+      required: [allowed, reason, message]
+      properties:
+        allowed: {type: boolean}
+        reason: {$ref: '#/components/schemas/AccessDecisionReason'}
+        message: {type: string, description: Texto en español para mostrar en el lector.}
+        replayed: {type: boolean, description: Solo si el event_id ya se había procesado.}
+        bounced: {type: boolean, description: Solo si es el mismo socio en el mismo lector dentro de 15 s (no cuenta dos veces).}
+    RefundInput:
+      type: object
+      additionalProperties: true
+      required: [case_id, reason]
+      properties:
+        case_id: {type: integer, description: Caso de reembolso activo de la misma sucursal}
+        reason: {type: string, minLength: 1, description: Motivo; va a auditoría}
+    RefundResult:
+      type: object
+      additionalProperties: false
+      required: [charge_id, status, refunded_amount, pct, case]
+      properties:
+        charge_id: {type: integer}
+        status: {type: string, enum: [refunded]}
+        refunded_amount: {type: string, description: Pesos con 2 decimales}
+        pct: {type: integer, minimum: 1, maximum: 100}
+        case: {type: string, description: Nombre del caso aplicado}
+    BillingRiskRow:
+      type: object
+      additionalProperties: false
+      required: [member_id, name, status, grace_until, reconnection_deadline, owes]
+      properties:
+        member_id: {type: integer}
+        name: {type: string}
+        status: {type: string, enum: [grace, suspended]}
+        grace_until:
+          description: Fin de la gracia (solo `grace`)
+          oneOf:
+            - {type: "null"}
+            - {type: string, format: date}
+        reconnection_deadline:
+          description: Último día para reconectarse (solo `suspended`, si hay ventana)
+          oneOf:
+            - {type: "null"}
+            - {type: string, format: date}
+        owes: {type: string, description: Pesos con 2 decimales}
+    StaffPaymentRow:
+      type: object
+      additionalProperties: false
+      required: [charge_id, member_id, member, concept, amount, status, due_date, paid_at, payment_reference, folio, receipt_url, card_funding, fee, net, payout]
+      properties:
+        charge_id: {type: integer}
+        member_id: {type: integer}
+        member: {type: string}
+        concept:
+          type: string
+          enum: [enrollment, monthly, upgrade, maintenance, reconnection, extension, pass, product]
+        amount: {type: string}
+        status:
+          type: string
+          enum: [pending, paid, failed, refunded, requires_action]
+          description: "`requires_action` = último intento pide acción del titular de la tarjeta"
+        due_date: {type: string, format: date}
+        paid_at:
+          oneOf:
+            - {type: "null"}
+            - {type: string, format: date-time}
+        payment_reference:
+          description: PaymentIntent de Stripe del pago exitoso
+          oneOf:
+            - {type: "null"}
+            - {type: string}
+        folio:
+          oneOf:
+            - {type: "null"}
+            - {type: string}
+        receipt_url:
+          oneOf:
+            - {type: "null"}
+            - {type: string, format: uri}
+        card_funding:
+          description: credit, debit, prepaid o unknown
+          oneOf:
+            - {type: "null"}
+            - {type: string}
+        fee:
+          description: Comisión de Stripe del pago completo; null hasta que Stripe la publica
+          oneOf:
+            - {type: "null"}
+            - {type: string}
+        net:
+          oneOf:
+            - {type: "null"}
+            - {type: string}
+        payout:
+          oneOf:
+            - {type: "null"}
+            - {type: string}
+    StaffPayments:
+      type: object
+      additionalProperties: false
+      required: [from, to, totals, rows]
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        totals:
+          type: object
+          description: Por estado del cargo (excluye cancelados). Solo aparecen los estados con cargos.
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [count, amount]
+            properties:
+              count: {type: integer}
+              amount: {type: string}
+        rows:
+          type: array
+          items: {$ref: "#/components/schemas/StaffPaymentRow"}
+    InvoiceRow:
+      type: object
+      additionalProperties: false
+      required: [folio, paid_at, member_id, member, email, concept, total, base, iva, payment_method, reference]
+      properties:
+        folio: {type: string, description: Puede venir vacío en pagos antiguos}
+        paid_at: {type: string, format: date-time, description: En la zona de la sucursal}
+        member_id: {type: integer}
+        member: {type: string}
+        email: {type: string}
+        concept: {type: string}
+        total: {type: string}
+        base: {type: string}
+        iva: {type: string}
+        payment_method: {type: string, description: "Crédito, Débito, Prepago o Tarjeta"}
+        reference: {type: string}
+    InvoiceExport:
+      type: object
+      additionalProperties: false
+      required: [month, rows, totals]
+      properties:
+        month: {type: string, pattern: "^\\d{4}-\\d{2}$"}
+        rows:
+          type: array
+          items: {$ref: "#/components/schemas/InvoiceRow"}
+        totals:
+          type: object
+          additionalProperties: false
+          required: [count, total, base, iva]
+          properties:
+            count: {type: integer}
+            total: {type: string}
+            base: {type: string}
+            iva: {type: string}
+    DailyReportRow:
+      type: object
+      additionalProperties: false
+      required: [date, accesses, rejected, new_members, income]
+      properties:
+        date: {type: string, format: date}
+        accesses: {type: integer, minimum: 0}
+        rejected: {type: integer, minimum: 0}
+        new_members: {type: integer, minimum: 0}
+        income: {type: string, description: Pesos cobrados ese día}
+    AuditRow:
+      type: object
+      additionalProperties: false
+      required: [id, at, gym_id, actor, action, object_type, object_id, reason]
+      properties:
+        id: {type: integer}
+        at: {type: string, format: date-time}
+        gym_id:
+          oneOf:
+            - {type: "null"}
+            - {type: integer}
+        actor: {type: string, description: Nombre completo o correo}
+        action: {type: string, description: "Por ejemplo `charge.refunded`"}
+        object_type: {type: string}
+        object_id: {type: integer}
+        reason:
+          oneOf:
+            - {type: "null"}
+            - {type: string}
+    AuditPage:
+      type: object
+      additionalProperties: false
+      required: [next_before, rows]
+      properties:
+        next_before:
+          description: Id para pedir la página siguiente; null si no hay más
+          oneOf:
+            - {type: "null"}
+            - {type: integer}
+        rows:
+          type: array
+          maxItems: 50
+          items: {$ref: "#/components/schemas/AuditRow"}
+    ChargeConcept:
+      type: object
+      additionalProperties: false
+      required: [id, name, kind, amount, is_active]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        kind: {type: string, enum: [lost_card, other]}
+        amount: {type: string, description: Pesos con 2 decimales}
+        is_active: {type: boolean}
+    ChargeConceptInput:
+      type: object
+      additionalProperties: false
+      required: [name, amount]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        kind: {type: string, enum: [lost_card, other], default: other}
+        amount:
+          description: 0 o más, hasta 2 decimales. El servidor acepta número o texto.
+          oneOf:
+            - {type: number, minimum: 0}
+            - {type: string}
+        is_active: {type: boolean, default: true}
+    RefundCase:
+      type: object
+      additionalProperties: false
+      required: [id, name, days, day_type, authorized_role, is_active, pct_enrollment, pct_monthly, pct_one_time, pct_maintenance, pct_loose]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        days: {type: integer, minimum: 1, description: Plazo desde el pago}
+        day_type: {type: string, enum: [calendar, business]}
+        authorized_role: {type: string, enum: [owner, manager]}
+        is_active: {type: boolean}
+        pct_enrollment: {$ref: "#/components/schemas/RefundPct"}
+        pct_monthly: {$ref: "#/components/schemas/RefundPct"}
+        pct_one_time: {$ref: "#/components/schemas/RefundPct"}
+        pct_maintenance: {$ref: "#/components/schemas/RefundPct"}
+        pct_loose: {$ref: "#/components/schemas/RefundPct"}
+    RefundPct:
+      description: Porcentaje que se devuelve de ese concepto; null o 0 = no se devuelve.
+      oneOf:
+        - {type: "null"}
+        - {type: integer, minimum: 0, maximum: 100}
+    RefundCaseInput:
+      type: object
+      additionalProperties: false
+      required: [name, days]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        days: {type: integer, minimum: 1}
+        day_type: {type: string, enum: [calendar, business], default: calendar}
+        authorized_role: {type: string, enum: [owner, manager], default: owner}
+        is_active: {type: boolean, default: true}
+        pct_enrollment: {$ref: "#/components/schemas/RefundPct"}
+        pct_monthly: {$ref: "#/components/schemas/RefundPct"}
+        pct_one_time: {$ref: "#/components/schemas/RefundPct"}
+        pct_maintenance: {$ref: "#/components/schemas/RefundPct"}
+        pct_loose: {$ref: "#/components/schemas/RefundPct"}
+    ReasonCodeUse:
+      type: string
+      enum: [identity_rejection, rescission, remote_open, manual_entry]
+    ReasonCode:
+      type: object
+      additionalProperties: false
+      required: [id, name, use, is_active]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        use: {$ref: "#/components/schemas/ReasonCodeUse"}
+        is_active: {type: boolean}
+    ReasonCodeInput:
+      type: object
+      additionalProperties: false
+      required: [name, use]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        use: {$ref: "#/components/schemas/ReasonCodeUse"}
+        is_active: {type: boolean, default: true}
+    TenantStripe:
+      type: object
+      additionalProperties: false
+      required: [configured, mode, webhook]
+      properties:
+        configured: {type: boolean}
+        mode:
+          description: Según el prefijo de la llave; null si no hay llave
+          oneOf:
+            - {type: "null"}
+            - {type: string, enum: [live, test]}
+        webhook: {type: boolean}
+    TenantStripeInput:
+      type: object
+      additionalProperties: true
+      required: [secret_key]
+      properties:
+        secret_key: {type: string, description: "sk_live_, sk_test_, rk_live_ o rk_test_"}
+    ExtensionOffer:
+      type: object
+      additionalProperties: false
+      required: [can_extend, reason, day_price]
+      properties:
+        can_extend: {type: boolean}
+        reason: {type: string, description: Texto para mostrar al socio}
+        day_price:
+          oneOf:
+            - {type: "null"}
+            - {type: string}
+    ExtensionInput:
+      type: object
+      additionalProperties: true
+      required: [days]
+      properties:
+        days: {type: integer, minimum: 1, maximum: 3650}
+    ExtensionCheckout:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url: {type: string, format: uri}
+    OnboardingStep:
+      type: object
+      additionalProperties: false
+      required: [key, done]
+      properties:
+        key: {type: string, enum: [account, payment, identity]}
+        done: {type: boolean}
+        status:
+          description: Solo en `identity`
+          type: string
+          enum: [pending, verified, rejected]
+    OnboardingAccess:
+      type: object
+      additionalProperties: true
+      required: [allowed, reason, message]
+      properties:
+        allowed: {type: boolean}
+        reason:
+          type: string
+          description: ok, gym_suspended, member_inactive, identity_rejected, pending_validation, outside_hours, no_subscription, suspended, pending_card, overdue o maintenance_unpaid
+        message: {type: string}
+    OnboardingLegalRef:
+      type: object
+      additionalProperties: false
+      required: [kind, title, version]
+      properties:
+        kind: {type: string, enum: [contract, privacy]}
+        title: {type: string}
+        version: {type: integer}
+    Onboarding:
+      type: object
+      additionalProperties: false
+      required: [member_id, gym, complete, steps, instructions, access, legal_pending]
+      properties:
+        member_id: {type: integer}
+        gym:
+          type: object
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id: {type: integer}
+            name: {type: string}
+        complete: {type: boolean}
+        steps:
+          type: array
+          items: {$ref: "#/components/schemas/OnboardingStep"}
+        instructions:
+          type: array
+          description: Vacío cuando la identidad ya está verificada
+          items: {type: string}
+        access: {$ref: "#/components/schemas/OnboardingAccess"}
+        legal_pending:
+          type: array
+          items: {$ref: "#/components/schemas/OnboardingLegalRef"}
+    LegalPendingAccept:
+      type: object
+      additionalProperties: true
+      required: [accepted]
+      properties:
+        accepted:
+          type: object
+          description: Versión vigente aceptada por documento
+          additionalProperties: {type: integer}
+          propertyNames: {enum: [contract, privacy]}
+    LegalPendingResult:
+      type: object
+      additionalProperties: false
+      required: [accepted, pending]
+      properties:
+        accepted:
+          type: array
+          items: {type: string, enum: [contract, privacy]}
+        pending:
+          type: array
+          items: {$ref: "#/components/schemas/MemberLegalDocument"}
+    PublicBrand:
+      type: object
+      additionalProperties: false
+      required: [name, slug, logo_url, primary_color, accent_color, updated_at]
+      properties:
+        name: {type: string}
+        slug: {type: string}
+        logo_url:
+          description: Siempre null por ahora
+          oneOf:
+            - {type: "null"}
+            - {type: string}
+        primary_color:
+          oneOf:
+            - {type: "null"}
+            - {type: string, pattern: "^#[0-9A-Fa-f]{6}$"}
+        accent_color:
+          oneOf:
+            - {type: "null"}
+            - {type: string, pattern: "^#[0-9A-Fa-f]{6}$"}
+        updated_at:
+          oneOf:
+            - {type: "null"}
+            - {type: string, format: date-time}
+    StaffMemberDocument:
+      type: object
+      additionalProperties: false
+      required: [id, kind, created_at]
+      properties:
+        id: {type: integer}
+        kind: {$ref: '#/components/schemas/StaffMemberDocumentKind'}
+        created_at: {type: string, format: date-time}
+    StaffMemberDocumentKind:
+      type: string
+      description: "`ine_front` e `ine_back` van juntos; `passport` los sustituye."
+      enum: [photo, ine_front, ine_back, passport]
+    StaffMember:
+      type: object
+      description: Socio visto por el staff (lista, detalle, documentos, verificación).
+      required: [member_id, gym, name, email, phone, verification_status, created_at, verified_at, rejected_at, rejection_reason, documents, missing_documents]
+      properties:
+        member_id: {type: integer}
+        gym:
+          type: object
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id: {type: integer}
+            name: {type: string}
+        name: {type: string, description: "Nombre y apellido; cadena vacía si el usuario no los tiene."}
+        email: {type: string}
+        phone: {type: string, description: "Puede ser cadena vacía."}
+        verification_status: {$ref: '#/components/schemas/StaffMemberVerificationStatus'}
+        created_at: {type: string, format: date-time}
+        verified_at: {type: [string, "null"], format: date-time}
+        rejected_at: {type: [string, "null"], format: date-time}
+        rejection_reason:
+          description: Cadena vacía si no está rechazado.
+          oneOf:
+            - {$ref: '#/components/schemas/StaffMemberRejectionReason'}
+            - {type: string, enum: [""]}
+        documents:
+          type: array
+          items: {$ref: '#/components/schemas/StaffMemberDocument'}
+        missing_documents:
+          type: array
+          description: Lo que falta para validar. `identification` = INE por ambos lados o pasaporte.
+          items: {type: string, enum: [photo, identification]}
+    StaffMemberVerificationStatus:
+      type: string
+      enum: [pending, verified, rejected]
+    StaffMemberRejectionReason:
+      type: string
+      enum: [no_coincide, suplantacion, documento_alterado, otro]
+    StaffMemberProfile:
+      description: Ficha del socio para el staff (BE-510). Incluye todos los campos de `StaffMember`.
+      allOf:
+        - $ref: '#/components/schemas/StaffMember'
+        - type: object
+          required: [subscription, charges, failed_charges, visits, legal, guests]
+          properties:
+            subscription:
+              description: Suscripción vigente (pending_card, active, canceling o suspended); `null` si no tiene.
+              oneOf:
+                - {$ref: '#/components/schemas/StaffMemberSubscription'}
+                - {type: "null"}
+            charges:
+              type: array
+              description: Hasta 20 cargos no cancelados, del más reciente al más antiguo.
+              items: {$ref: '#/components/schemas/StaffMemberCharge'}
+            failed_charges: {type: integer, description: "Cargos fallidos dentro de `charges`."}
+            visits:
+              type: object
+              required: [allowed, denied, last_allowed_at]
+              properties:
+                allowed: {type: integer}
+                denied: {type: integer}
+                last_allowed_at: {type: [string, "null"], format: date-time}
+            legal:
+              type: array
+              items:
+                type: object
+                required: [document, kind, version, accepted_at, channel]
+                properties:
+                  document: {type: string}
+                  kind: {type: string}
+                  version: {type: integer}
+                  accepted_at: {type: string, format: date-time}
+                  channel: {type: string, description: "Por ejemplo `enrollment`."}
+            guests:
+              type: array
+              description: Hasta 20 pases de invitado, del más reciente al más antiguo.
+              items:
+                type: object
+                required: [name, email, state, expires_at]
+                properties:
+                  name: {type: string}
+                  email: {type: string}
+                  state: {type: string, enum: [used, cancelled, expired, pending_registration, pending_verification, authorized]}
+                  expires_at: {type: string, format: date-time}
+    StaffMemberSubscription:
+      type: object
+      required: [status, plan, started_at, next_charge_date, ends_at, suspended_at, suspension_reason, reconnection_deadline, monthly_discount_pct]
+      properties:
+        status: {type: string, enum: [pending_card, active, canceling, suspended]}
+        plan: {type: string, description: Nombre del plan.}
+        started_at: {type: string, format: date}
+        next_charge_date: {type: [string, "null"], format: date}
+        ends_at: {type: [string, "null"], format: date}
+        suspended_at: {type: [string, "null"], format: date-time}
+        suspension_reason:
+          type: [string, "null"]
+          description: "`administrativa` si la suspendió el staff; otro valor si fue por falta de pago."
+        reconnection_deadline: {type: [string, "null"], description: "ISO 8601; solo si está suspendida."}
+        monthly_discount_pct: {type: integer, minimum: 0, maximum: 100}
+    StaffMemberCharge:
+      type: object
+      required: [id, type, amount, status, due_date, attempts]
+      properties:
+        id: {type: integer}
+        type: {type: string, enum: [enrollment, monthly, upgrade, maintenance, reconnection, extension, pass, product]}
+        amount: {type: string, description: "Decimal con dos decimales, como cadena."}
+        status: {type: string, enum: [pending, paid, failed, canceled, refunded]}
+        due_date: {type: [string, "null"], format: date}
+        attempts: {type: integer}
+    StaffMemberLifecycleInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 500, description: "Va a auditoría."}
+    StaffMemberLifecycleResult:
+      type: object
+      required: [member_id, status, suspension_reason]
+      properties:
+        member_id: {type: integer}
+        status: {type: string, enum: [rescinded, suspended, active, canceling, pending_card], description: "Estado de la suscripción tras la acción."}
+        suspension_reason: {type: [string, "null"]}
+    StaffMemberDocumentUpload:
+      type: object
+      required: [kind, file]
+      properties:
+        kind: {$ref: '#/components/schemas/StaffMemberDocumentKind'}
+        file: {type: string, format: binary, description: "JPG, PNG, WEBP o PDF (por contenido, no por extensión); máx. 8 MB. `photo` no admite PDF. Reemplaza el documento previo del mismo tipo."}
+    StaffMemberRejectInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {$ref: '#/components/schemas/StaffMemberRejectionReason'}
+    StaffMemberVerifyConflict:
+      type: object
+      description: 409 `VERIFICATION_INCOMPLETE` de verify, con el formato `Error`; `detail.missing_documents` lista lo que falta.
+      required: [code, message, detail]
+      properties:
+        code: {const: VERIFICATION_INCOMPLETE}
+        message: {type: string}
+        detail:
+          type: object
+          required: [missing_documents]
+          properties:
+            missing_documents:
+              type: array
+              items: {type: string, enum: [photo, identification]}
+    StaffMemberFieldErrors:
+      type: object
+      description: 400 `VALIDATION_ERROR` de documents/ y reject/, con el formato `Error`; `detail.fields` trae los mensajes por campo (`file`, `reason`).
+      required: [code, message, detail]
+      properties:
+        code: {const: VALIDATION_ERROR}
+        message: {type: string}
+        detail:
+          type: object
+          required: [fields]
+          properties:
+            fields:
+              type: object
+              additionalProperties: {type: array, items: {type: string}}
+    PlatformTenant:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug, domain, is_active, gym_limit, gyms, stripe_configured, owners]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        slug: {type: [string, "null"]}
+        domain: {type: [string, "null"]}
+        is_active: {type: boolean}
+        gym_limit: {type: [integer, "null"], description: "`null` = sin límite."}
+        gyms: {type: integer, description: Sucursales existentes.}
+        stripe_configured: {type: boolean}
+        owners:
+          type: array
+          description: Owners sin estado `inactive` (incluye invitados y cancelados).
+          items:
+            type: object
+            additionalProperties: false
+            required: [email, status]
+            properties:
+              email: {type: string}
+              status: {type: string, enum: [invited, active, cancelled]}
+    PlatformTenantCreate:
+      type: object
+      required: [name, owner_email]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        owner_email: {type: string, format: email}
+        gym_limit: {type: [integer, "null"], minimum: 1, maximum: 500, description: "Por omisión 1; `null` = sin límite."}
+    PlatformTenantUpdate:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, description: "Obligatorio; va a auditoría."}
+        name: {type: string, minLength: 1, maxLength: 200}
+        gym_limit: {type: [integer, "null"], minimum: 1, maximum: 500}
+        is_active: {type: boolean}
+        slug: {type: [string, "null"], maxLength: 60, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', description: "Vacío o `null` lo quita. Único."}
+        domain: {type: [string, "null"], maxLength: 253, description: "Dominio en minúsculas; vacío o `null` lo quita. Único."}
+    PlatformDevice:
+      type: object
+      additionalProperties: false
+      required: [id, name, gym_id, gym, tenant, area_id, is_active, last_seen]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        gym_id: {type: integer}
+        gym: {type: string, description: Nombre de la sucursal.}
+        tenant: {type: string, description: Nombre de la organización.}
+        area_id: {type: [integer, "null"], description: "`null` = toda la sucursal."}
+        is_active: {type: boolean, description: "False si fue revocado."}
+        last_seen: {type: [string, "null"], format: date-time}
+        api_key: {type: string, description: "Solo en la creación y en `rotate-key`; no se vuelve a mostrar."}
+    PlatformDeviceCreate:
+      type: object
+      required: [gym_id, name]
+      properties:
+        gym_id: {type: integer}
+        name: {type: string, minLength: 1, maxLength: 200}
+        area_id: {type: [integer, "null"], description: Área de acceso de esa sucursal.}

@@ -1,0 +1,33 @@
+[
+  {
+    "id": 1,
+    "name": "Pesas",
+    "open_24h": false,
+    "is_active": true,
+    "plan_ids": [],
+    "days": [
+      {
+        "weekday": 1,
+        "opens": "06:00",
+        "closes": "22:00"
+      },
+      {
+        "weekday": 2,
+        "opens": "06:00",
+        "closes": "22:00"
+      }
+    ],
+    "devices": 2
+  },
+  {
+    "id": 2,
+    "name": "Alberca",
+    "open_24h": true,
+    "is_active": true,
+    "plan_ids": [
+      2
+    ],
+    "days": [],
+    "devices": 1
+  }
+]

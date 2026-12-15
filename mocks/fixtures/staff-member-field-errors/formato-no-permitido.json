@@ -1,0 +1,11 @@
+{
+  "code": "VALIDATION_ERROR",
+  "message": "Revisa los datos capturados.",
+  "detail": {
+    "fields": {
+      "file": [
+        "Formato no permitido. Usa JPG, PNG, WEBP o PDF."
+      ]
+    }
+  }
+}

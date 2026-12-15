@@ -1,0 +1,11 @@
+{
+  "id": 9,
+  "name": "Torniquete entrada",
+  "gym_id": 7,
+  "gym": "Sucursal Centro",
+  "tenant": "Bellwort",
+  "area_id": null,
+  "is_active": true,
+  "last_seen": null,
+  "api_key": "ak_ejemplo_0123456789abcdef"
+}

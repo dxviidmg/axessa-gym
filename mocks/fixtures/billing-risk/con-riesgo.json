@@ -1,0 +1,18 @@
+[
+  {
+    "member_id": 31,
+    "name": "Ana Torres",
+    "status": "suspended",
+    "grace_until": null,
+    "reconnection_deadline": "2026-12-28",
+    "owes": "1150.00"
+  },
+  {
+    "member_id": 42,
+    "name": "Luis Pérez",
+    "status": "grace",
+    "grace_until": "2026-12-18",
+    "reconnection_deadline": null,
+    "owes": "650.00"
+  }
+]

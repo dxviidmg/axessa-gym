@@ -489,7 +489,7 @@ export interface paths {
         /**
          * Inicia la inscripción y devuelve la liga de pago (Stripe Checkout en modo setup)
          * @description No crea la membresía: se crea al volver del pago con `enroll/finish/`.
-         *     Formato heredado: 400 devuelve un objeto campo → mensaje y 409 `{detail}`; migrar a `Error` (BE-004).
+         *     400 devuelve `Error` con `detail.fields`; 409 y 502 devuelven `Error` (`ENROLLMENT_BLOCKED`, `STRIPE_NOT_CONFIGURED`, `STRIPE_UNAVAILABLE`).
          */
         post: operations["startEnrollment"];
         delete?: never;
@@ -767,7 +767,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Detalle del socio para el staff (datos personales, estado de verificación y documentos)
+         * @description Staff de la sucursal del socio y superadmin.
+         */
+        get: operations["getStaffMember"];
         put?: never;
         post?: never;
         delete?: never;
@@ -958,6 +962,962 @@ export interface paths {
         put?: never;
         /** Aceptación autenticada; verificar correo Clerk, vigencia, organización, asignación única y cupo en transacción */
         post: operations["acceptStaffInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/rooms/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Salones de la sucursal, ordenados por nombre
+         * @description Lectura: owner, manager, recepción y superadmin de una sucursal autorizada. Escritura: solo owner.
+         */
+        get: operations["listClassRooms"];
+        put?: never;
+        /**
+         * Crear un salón
+         * @description Solo owner. Registra auditoría.
+         */
+        post: operations["createClassRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/rooms/{roomId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reemplazar un salón
+         * @description Solo owner. Reducir el aforo con clases futuras programadas de mayor cupo responde 409 `ROOM_IN_USE`.
+         */
+        put: operations["updateClassRoom"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/activities/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Actividades de la sucursal, ordenadas por nombre
+         * @description Lectura: owner, manager, recepción y superadmin de una sucursal autorizada. Escritura: solo owner.
+         */
+        get: operations["listClassActivities"];
+        put?: never;
+        /**
+         * Crear una actividad
+         * @description Solo owner.
+         */
+        post: operations["createClassActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/activities/{activityId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reemplazar una actividad
+         * @description Solo owner.
+         */
+        put: operations["updateClassActivity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/sessions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clases programadas de la sucursal en un rango de fechas
+         * @description Owner, manager, recepción y superadmin. Rango de 1 a 62 días (fechas locales de la sucursal, ambos extremos incluidos). Incluye canceladas y concluidas.
+         */
+        get: operations["listStaffClassSessions"];
+        put?: never;
+        /**
+         * Programar una clase o una serie semanal
+         * @description Solo owner o manager. Responde la lista de sesiones creadas (una, o todas las de la serie).
+         */
+        post: operations["createStaffClassSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/sessions/{sessionId}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar una clase o esta y las siguientes de su serie
+         * @description Solo owner o manager. Cancela, audita y avisa por correo a los socios con reserva. Las reservas no se borran.
+         */
+        post: operations["cancelStaffClassSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/sessions/{sessionId}/reservations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Socios con reserva confirmada en una clase
+         * @description Lectura: owner, manager, recepción y superadmin de una sucursal autorizada. Escritura: solo owner. Solo reservas `booked`, por orden de reserva.
+         */
+        get: operations["listStaffSessionReservations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/access-areas/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Áreas de acceso de la sucursal con su horario por día
+         * @description Owner, manager o recepción de la sucursal (el superadmin no).
+         */
+        get: operations["listAccessAreas"];
+        put?: never;
+        /**
+         * Crear un área de acceso
+         * @description Solo owner.
+         */
+        post: operations["createAccessArea"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/access-areas/{areaId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reemplazar un área de acceso (horario y planes)
+         * @description Solo owner.
+         */
+        put: operations["updateAccessArea"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/closures/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cierres programados de la sucursal, del más reciente al más antiguo
+         * @description Owner, manager o recepción de la sucursal (el superadmin no). Incluye los cancelados.
+         */
+        get: operations["listAccessClosures"];
+        put?: never;
+        /**
+         * Programar un cierre de un área o de toda la sucursal
+         * @description Solo owner o manager.
+         */
+        post: operations["createAccessClosure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/closures/{closureId}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar un cierre programado
+         * @description Solo owner o manager. Sin cuerpo.
+         */
+        post: operations["cancelAccessClosure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/access/validate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * El lector valida un QR y registra el check-in
+         * @description Lo llama el lector o gateway, no una persona: se autentica con la cabecera `X-Device-Key` (no usa Clerk). Siempre responde 200 con la decisión, también cuando deniega (`allowed: false`). Idempotente por (dispositivo, `event_id`). Una credencial inválida o un QR de otra sucursal se deniegan con 200 (`invalid_credential`, `wrong_gym`).
+         */
+        post: operations["validateAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/charges/{charge_id}/refund/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reembolsar un cargo pagado según un caso de reembolso
+         * @description Owner, o gerente si el caso lo autoriza (`authorized_role: manager`). El caso fija el
+         *     porcentaje por concepto y el plazo desde el pago; el servidor calcula el monto y crea el
+         *     Refund en Stripe (idempotente por cargo). `reason` es obligatorio y va a auditoría.
+         *     Errores 409: `ALREADY_REFUNDED`, `NOT_REFUNDABLE`, `REFUND_NOT_APPLICABLE`,
+         *     `REFUND_WINDOW_CLOSED`, `STRIPE_NOT_CONFIGURED`. 404: `NOT_FOUND` (cargo) o
+         *     `REFUND_CASE_NOT_FOUND`. 502: `STRIPE_UNAVAILABLE`, `STRIPE_REFUND_FAILED`.
+         */
+        post: operations["refundCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gym_id}/billing/risk/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Socios en gracia o suspendidos por falta de pago
+         * @description Owner, gerente y recepción de la sucursal. Primero los suspendidos, luego por fin de gracia
+         *     y nombre. `owes` incluye el cargo de reconexión si está habilitado.
+         */
+        get: operations["getBillingRisk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gym_id}/payments/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Cobros de la sucursal en un periodo, con folio y datos de Stripe
+         * @description Owner y gerente. Filtra por `due_date` entre `from` y `to` (YYYY-MM-DD; por defecto los
+         *     últimos 30 días hasta hoy en la zona de la sucursal; máximo 366 días). Excluye cancelados.
+         *     Un pago puede cubrir varios cargos: `fee`, `net` y `payout` son del pago completo y llegan
+         *     `null` hasta que Stripe los publica.
+         */
+        get: operations["listStaffPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gym_id}/billing/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Pagos del mes con folio, base e IVA (factura global y CFDI)
+         * @description Owner y gerente. `month=YYYY-MM` (por defecto el mes actual de la sucursal). Una fila por
+         *     cargo pagado; `base = total / 1.16` e `iva = total - base`, a centavos. Con `download=csv`
+         *     responde un archivo `text/csv` UTF-8 con BOM y encabezados en español
+         *     (`Folio, Fecha de pago, Socio, Correo, Concepto, Total, Base, IVA, Forma de pago, Referencia`),
+         *     nombre `facturacion-{gym_id}-{month}.csv`.
+         */
+        get: operations["exportBillingMonth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gym_id}/reports/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Accesos, rechazos, altas e ingresos por día
+         * @description Owner y gerente. `from`/`to` (YYYY-MM-DD; por defecto los últimos 7 días; máximo 93).
+         *     Devuelve una fila por día del rango, en orden, en la zona de la sucursal.
+         */
+        get: operations["getDailyReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/audit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bitácora de la organización (solo owner)
+         * @description Más reciente primero, 50 por página. `before` pagina por id (usa `next_before` de la
+         *     respuesta anterior). `action` filtra por prefijo (por ejemplo `charge.`). `gym_id` filtra por sucursal.
+         */
+        get: operations["listAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gym_id}/charge-concepts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Conceptos de cobro suelto de la sucursal
+         * @description Owner, gerente y recepción pueden leer; solo el owner escribe. Incluye inactivos, por id.
+         */
+        get: operations["listChargeConcepts"];
+        put?: never;
+        /**
+         * Crear un concepto de cobro (solo owner)
+         * @description No puede haber dos conceptos activos con el mismo nombre (sin distinguir mayúsculas). Campos desconocidos dan 400.
+         */
+        post: operations["createChargeConcept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gym_id}/charge-concepts/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Reemplazar un concepto de cobro (solo owner) */
+        put: operations["updateChargeConcept"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gym_id}/refund-cases/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Casos de reembolso de la sucursal
+         * @description Vacío por defecto (sin casos no hay reembolsos). Lectura para todo el staff; escribe el owner.
+         */
+        get: operations["listRefundCases"];
+        put?: never;
+        /**
+         * Crear un caso de reembolso (solo owner)
+         * @description Al menos un porcentaje debe ser mayor a 0. Campos desconocidos dan 400.
+         */
+        post: operations["createRefundCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gym_id}/refund-cases/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Reemplazar un caso de reembolso (solo owner) */
+        put: operations["updateRefundCase"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gym_id}/reason-codes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Catálogo de motivos de la sucursal
+         * @description Motivos para rechazo de identidad, rescisión, apertura remota y entrada manual. Lectura para todo el staff; escribe el owner.
+         */
+        get: operations["listReasonCodes"];
+        put?: never;
+        /**
+         * Crear un motivo (solo owner)
+         * @description No se repite un motivo activo con el mismo `use` y nombre (sin distinguir mayúsculas).
+         */
+        post: operations["createReasonCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gym_id}/reason-codes/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Reemplazar un motivo (solo owner) */
+        put: operations["updateReasonCode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/tenant/stripe/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estado de la conexión con Stripe de la organización (solo owner)
+         * @description La llave nunca se devuelve.
+         */
+        get: operations["getTenantStripe"];
+        /**
+         * Guardar la llave secreta de Stripe y crear el webhook (solo owner)
+         * @description Acepta `sk_live_`, `sk_test_`, `rk_live_` o `rk_test_`. Se guarda cifrada y se crea el webhook
+         *     en la cuenta del tenant. Requiere `API_PUBLIC_URL` https en el servidor. Si falla, el tenant
+         *     queda como estaba. OJO: el error 400 sale en formato DRF `{secret_key: ["..."]}`, no `{code,message,detail}`.
+         */
+        put: operations["putTenantStripe"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/memberships/{member_id}/extend/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Oferta de días extra de un plan de pago único vencido
+         * @description Del socio autenticado. `can_extend` solo es true si el plan lo permite, ya venció, no hay otra
+         *     membresía vigente y el gimnasio recibe pagos en línea. `day_price` es `null` si no aplica.
+         */
+        get: operations["getExtensionOffer"];
+        put?: never;
+        /**
+         * Comprar días extra; devuelve la URL de Checkout de Stripe
+         * @description Crea el cargo de los días (anula compras abiertas previas). El pago se aplica con
+         *     `pay/finish/` o el webhook. 409: `EXTENSION_UNAVAILABLE`, `PAYMENTS_UNAVAILABLE`.
+         */
+        post: operations["startExtension"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/onboarding/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Checklist del alta del socio, una entrada por sucursal
+         * @description Cuenta, pago e identidad validada en mostrador. `gym` filtra por sucursal.
+         */
+        get: operations["getOnboarding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/memberships/{member_id}/legal-pending/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        /** Contrato y aviso vigentes que el socio aún no acepta */
+        get: operations["getLegalPending"];
+        put?: never;
+        /**
+         * Registrar la reaceptación de las versiones vigentes
+         * @description `accepted` debe traer exactamente la versión vigente de cada documento pendiente. Si cambió,
+         *     409 `DOCUMENTS_OUTDATED` con `detail.documents` (versiones vigentes) y `detail.stale`.
+         */
+        post: operations["acceptLegalPending"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/brand/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Marca de la cadena por dominio o slug, sin autenticar
+         * @description Para pintar login y encabezados antes de iniciar sesión. Enviar `domain` (se ignora el puerto)
+         *     o `slug`. Solo organizaciones activas. Si no existe responde 404 `NOT_FOUND` en formato `Error`.
+         */
+        get: operations["getPublicBrand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/clerk/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Datos crudos del usuario en Clerk (solo depuración)
+         * @description Devuelve tal cual el usuario de la API de Clerk (incluye cuenta de Google). No usar en pantallas.
+         */
+        get: operations["getMeClerk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/members/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Socios de una sucursal con su estado de validación de identidad
+         * @description Owner, gerente, recepción (y superadmin) de la sucursal; la consulta es 404 si la sucursal no está
+         *     entre las autorizadas. Ordenados por alta. Un valor de `verification` distinto de los listados se ignora.
+         */
+        get: operations["listStaffGymMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/profile/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ficha del socio para el staff (suscripción, cargos, visitas, contrato, invitados)
+         * @description Owner, gerente y recepción de la sucursal del socio. 404 si el socio no es de sus sucursales.
+         */
+        get: operations["getStaffMemberProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/rescind/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rescindir la membresía con motivo
+         * @description Solo owner y gerente. Cancela los cargos pendientes o fallidos y termina la suscripción de inmediato.
+         *     409 `NO_SUBSCRIPTION` si no tiene una membresía vigente.
+         */
+        post: operations["rescindStaffMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/suspend/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspender la membresía administrativamente, con motivo
+         * @description Solo owner y gerente. Solo desde `active` o `canceling`; queda con `suspension_reason` = `administrativa`.
+         */
+        post: operations["suspendStaffMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/restore/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Levantar una suspensión administrativa, con motivo
+         * @description Solo owner y gerente. Solo para suspensiones `administrativa`; la suspensión por falta de pago
+         *     se levanta con la reconexión (409 `NOT_ADMIN_SUSPENSION`). 409 `NO_SUBSCRIPTION` si no está suspendida.
+         */
+        post: operations["restoreStaffMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/documents/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Subir foto o identificación del socio (multipart)
+         * @description Owner, gerente y recepción de la sucursal del socio (el superadmin no). Reemplaza el documento previo
+         *     del mismo `kind`. Responde el socio actualizado.
+         */
+        post: operations["uploadStaffMemberDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/documents/{documentId}/file/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Descargar el archivo de un documento del socio
+         * @description Binario (imagen o PDF según el contenido), con `Cache-Control private, no-store`. Nunca tiene URL pública; requiere el bearer.
+         */
+        get: operations["getStaffMemberDocumentFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/verify/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validar la identidad del socio
+         * @description Owner, gerente y recepción. Exige foto e identificación (INE por ambos lados o pasaporte). Idempotente
+         *     si ya está validado. También reactiva a un socio rechazado. Sin cuerpo.
+         */
+        post: operations["verifyStaffMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/reject/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rechazar la identidad del socio (solo gerente u owner)
+         * @description Idempotente si ya está rechazado. `reason` debe ser del catálogo.
+         */
+        post: operations["rejectStaffMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/tenants/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Organizaciones de la plataforma (consola del superadmin)
+         * @description Solo superadmin. Ordenadas por nombre.
+         */
+        get: operations["listPlatformTenants"];
+        put?: never;
+        /**
+         * Dar de alta una organización e invitar a su owner
+         * @description Solo superadmin. Envía la invitación al correo del owner. Con la misma `Idempotency-Key` (mínimo 8
+         *     caracteres) del mismo superadmin responde 200 con la organización ya creada en vez de 201.
+         *     `slug` se genera del nombre. Sin `Idempotency-Key` válida: 400 `VALIDATION_ERROR`.
+         */
+        post: operations["createPlatformTenant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/tenants/{tenantId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Editar nombre, límite de sucursales, estado, slug o dominio de una organización
+         * @description Solo superadmin. Actualización parcial pese al verbo PUT: solo se cambian los campos enviados.
+         *     `reason` es obligatorio. Campos desconocidos: 400. `gym_limit` no puede quedar por debajo de las
+         *     sucursales existentes (409 `GYM_LIMIT_BELOW_USAGE`); `slug`/`domain` repetidos: 409 `IDENTIFIER_TAKEN`.
+         */
+        put: operations["updatePlatformTenant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/devices/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dispositivos (lectores y gateways) de todas las organizaciones
+         * @description Solo superadmin. Filtro opcional `gym_id`. Ordenados por organización y nombre. Nunca incluye `api_key`.
+         */
+        get: operations["listPlatformDevices"];
+        put?: never;
+        /** Dar de alta un dispositivo; devuelve su API key una sola vez */
+        post: operations["createPlatformDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/devices/{deviceId}/{action}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revocar un dispositivo o rotar su API key
+         * @description Solo superadmin, sin cuerpo. `revoke` deja el dispositivo inactivo (idempotente) y devuelve el
+         *     dispositivo sin `api_key`. `rotate-key` genera otra y la devuelve una sola vez; falla con 409
+         *     `DEVICE_REVOKED` si está revocado. Otra `action`: 404 `NOT_FOUND`.
+         */
+        post: operations["platformDeviceAction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1704,6 +2664,703 @@ export interface components {
             status: "invited" | "expired" | "cancelled" | "accepted";
             expires_at: string | null;
             simulation: boolean;
+        };
+        ClassRoom: {
+            id: number;
+            name: string;
+            /** @description Aforo máximo; ninguna clase ni sus reservas lo superan. */
+            capacity: number;
+            /** @description Hora local HH:MM */
+            opens_at: string;
+            /** @description Hora local HH:MM */
+            closes_at: string;
+            is_active: boolean;
+        };
+        /** @description Cuerpo completo (PUT reemplaza). Campos desconocidos responden 400. */
+        ClassRoomInput: {
+            /** @description Único entre los salones activos de la sucursal (sin distinguir mayúsculas) */
+            name: string;
+            capacity: number;
+            opens_at: string;
+            closes_at: string;
+            /** @default true */
+            is_active: boolean;
+        };
+        ClassActivity: {
+            id: number;
+            name: string;
+            instructor: string;
+            minutes: number;
+            capacity: number;
+            /** @description Planes que pueden reservar, ordenados por id. Vacío = todos los planes. Los invitados nunca reservan. */
+            plan_ids: number[];
+            is_active: boolean;
+        };
+        ClassActivityInput: {
+            /** @description Único entre las actividades activas de la sucursal */
+            name: string;
+            instructor: string;
+            minutes: number;
+            capacity: number;
+            /**
+             * @description Deben ser planes de la sucursal.
+             * @default []
+             */
+            plan_ids: number[];
+            /** @default true */
+            is_active: boolean;
+        };
+        StaffClassSession: {
+            id: number;
+            activity: {
+                id: number;
+                name: string;
+            };
+            instructor: string;
+            room: {
+                id: number;
+                name: string;
+            };
+            /** @description Fecha y hora local de la sucursal (YYYY-MM-DDTHH:MM) */
+            start: string;
+            /** @description Fecha y hora local de la sucursal (YYYY-MM-DDTHH:MM) */
+            end: string;
+            capacity: number;
+            /** @description Reservas confirmadas */
+            booked: number;
+            /**
+             * @description `concluded` se deriva de la hora de fin; no se guarda.
+             * @enum {string}
+             */
+            status: "scheduled" | "cancelled" | "concluded";
+            /** @description Pertenece a una serie semanal */
+            series: boolean;
+            cancel_reason: null | string;
+        };
+        /** @description Crea una sesión o, con `repeat_weekly`, una serie (máximo 120 sesiones). */
+        StaffClassSessionInput: {
+            /** @description Actividad activa de la sucursal */
+            activity_id: number;
+            /** @description Salón activo de la sucursal */
+            room_id: number;
+            /** @description Hora local de la sucursal */
+            start: string;
+            /** @description Si se omite */
+            capacity?: number;
+            repeat_weekly?: boolean;
+            /** @description Obligatorio con repeat_weekly. 1 = lunes, 7 = domingo. */
+            weekdays?: number[];
+            /**
+             * Format: date
+             * @description Obligatorio con repeat_weekly; no anterior al día de `start`.
+             */
+            until?: string;
+        };
+        StaffClassSessionCancelInput: {
+            /**
+             * @description `following` cancela esta y las siguientes programadas de la serie (si no es serie, solo esta).
+             * @default this
+             * @enum {string}
+             */
+            scope: "this" | "following";
+            /** @description Motivo; se manda por correo a los socios con reserva. */
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
+        StaffClassSessionCancelResult: {
+            /** @description Ids de las sesiones canceladas. */
+            cancelled: number[];
+        };
+        StaffSessionReservation: {
+            member_id: number;
+            /** @description Nombre completo del socio */
+            name: string;
+            /**
+             * Format: date-time
+             * @description UTC (ISO 8601)
+             */
+            reserved_at: string;
+        };
+        AccessAreaDay: {
+            /** @description 1 = lunes */
+            weekday: number;
+            opens: string;
+            /** @description Posterior a opens */
+            closes: string;
+        };
+        AccessArea: {
+            id: number;
+            name: string;
+            open_24h: boolean;
+            is_active: boolean;
+            /** @description Planes permitidos, ordenados por id. Vacío = todos. */
+            plan_ids: number[];
+            /** @description Vacío si open_24h. Los días sin entrada se consideran cerrados. */
+            days: components["schemas"]["AccessAreaDay"][];
+            /** @description Lectores activos asignados al área */
+            devices: number;
+        };
+        /** @description Cuerpo completo (PUT reemplaza el horario y los planes). Con `open_24h` true, `days` debe ir vacío; si es false, `days` es obligatorio y no vacío. */
+        AccessAreaInput: {
+            /** @description Único entre las áreas activas de la sucursal */
+            name: string;
+            /** @default false */
+            open_24h: boolean;
+            /** @default [] */
+            days: components["schemas"]["AccessAreaDay"][];
+            /** @default [] */
+            plan_ids: number[];
+            /** @default true */
+            is_active: boolean;
+        };
+        AccessClosure: {
+            id: number;
+            /** @description null = toda la sucursal. */
+            area_id: null | number;
+            /** @description Nombre del área; null si es de toda la sucursal. */
+            area: null | string;
+            /** @description Hora local de la sucursal (YYYY-MM-DDTHH:MM) */
+            start: string;
+            /** @description Hora local de la sucursal (YYYY-MM-DDTHH:MM) */
+            end: string;
+            emergency: boolean;
+            reason: string;
+            cancelled: boolean;
+        };
+        AccessClosureInput: {
+            /** @description Área de la sucursal; null u omitido = toda la sucursal. */
+            area_id?: null | number;
+            /** @description Hora local sin zona (YYYY-MM-DDTHH:MM). Un cierre normal exige al menos 48 horas de aviso. */
+            start: string;
+            /** @description Posterior a start */
+            end: string;
+            /**
+             * @description Exime del aviso de 48 horas.
+             * @default false
+             */
+            emergency: boolean;
+            reason: string;
+        };
+        AccessValidateInput: {
+            /** @description QR firmado (de `/api/access/qr/` o del pase de invitado) */
+            token: string;
+            /**
+             * Format: uuid
+             * @description Idempotencia por (dispositivo
+             */
+            event_id: string;
+            /**
+             * Format: date-time
+             * @description Con zona horaria. Si se omite
+             */
+            scanned_at?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @enum {string} */
+        AccessDecisionReason: "ok" | "gym_suspended" | "member_inactive" | "identity_rejected" | "pending_validation" | "outside_hours" | "no_subscription" | "suspended" | "pending_card" | "overdue" | "maintenance_unpaid" | "invalid_credential" | "wrong_gym" | "daily_limit" | "no_accesses_left" | "pass_invalid" | "guest_pass_used" | "area_closed" | "area_not_allowed" | "host_blocked";
+        AccessDecision: {
+            allowed: boolean;
+            reason: components["schemas"]["AccessDecisionReason"];
+            /** @description Texto en español para mostrar en el lector. */
+            message: string;
+            /** @description Solo si el event_id ya se había procesado. */
+            replayed?: boolean;
+            /** @description Solo si es el mismo socio en el mismo lector dentro de 15 s (no cuenta dos veces). */
+            bounced?: boolean;
+        };
+        RefundInput: {
+            /** @description Caso de reembolso activo de la misma sucursal */
+            case_id: number;
+            /** @description Motivo; va a auditoría */
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
+        RefundResult: {
+            charge_id: number;
+            /** @enum {string} */
+            status: "refunded";
+            /** @description Pesos con 2 decimales */
+            refunded_amount: string;
+            pct: number;
+            /** @description Nombre del caso aplicado */
+            case: string;
+        };
+        BillingRiskRow: {
+            member_id: number;
+            name: string;
+            /** @enum {string} */
+            status: "grace" | "suspended";
+            /** @description Fin de la gracia (solo `grace`) */
+            grace_until: null | string;
+            /** @description Último día para reconectarse (solo `suspended`, si hay ventana) */
+            reconnection_deadline: null | string;
+            /** @description Pesos con 2 decimales */
+            owes: string;
+        };
+        StaffPaymentRow: {
+            charge_id: number;
+            member_id: number;
+            member: string;
+            /** @enum {string} */
+            concept: "enrollment" | "monthly" | "upgrade" | "maintenance" | "reconnection" | "extension" | "pass" | "product";
+            amount: string;
+            /**
+             * @description `requires_action` = último intento pide acción del titular de la tarjeta
+             * @enum {string}
+             */
+            status: "pending" | "paid" | "failed" | "refunded" | "requires_action";
+            /** Format: date */
+            due_date: string;
+            paid_at: null | string;
+            /** @description PaymentIntent de Stripe del pago exitoso */
+            payment_reference: null | string;
+            folio: null | string;
+            receipt_url: null | string;
+            /** @description credit, debit, prepaid o unknown */
+            card_funding: null | string;
+            /** @description Comisión de Stripe del pago completo; null hasta que Stripe la publica */
+            fee: null | string;
+            net: null | string;
+            payout: null | string;
+        };
+        StaffPayments: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Por estado del cargo (excluye cancelados). Solo aparecen los estados con cargos. */
+            totals: {
+                [key: string]: {
+                    count: number;
+                    amount: string;
+                };
+            };
+            rows: components["schemas"]["StaffPaymentRow"][];
+        };
+        InvoiceRow: {
+            /** @description Puede venir vacío en pagos antiguos */
+            folio: string;
+            /**
+             * Format: date-time
+             * @description En la zona de la sucursal
+             */
+            paid_at: string;
+            member_id: number;
+            member: string;
+            email: string;
+            concept: string;
+            total: string;
+            base: string;
+            iva: string;
+            /** @description Crédito, Débito, Prepago o Tarjeta */
+            payment_method: string;
+            reference: string;
+        };
+        InvoiceExport: {
+            month: string;
+            rows: components["schemas"]["InvoiceRow"][];
+            totals: {
+                count: number;
+                total: string;
+                base: string;
+                iva: string;
+            };
+        };
+        DailyReportRow: {
+            /** Format: date */
+            date: string;
+            accesses: number;
+            rejected: number;
+            new_members: number;
+            /** @description Pesos cobrados ese día */
+            income: string;
+        };
+        AuditRow: {
+            id: number;
+            /** Format: date-time */
+            at: string;
+            gym_id: null | number;
+            /** @description Nombre completo o correo */
+            actor: string;
+            /** @description Por ejemplo `charge.refunded` */
+            action: string;
+            object_type: string;
+            object_id: number;
+            reason: null | string;
+        };
+        AuditPage: {
+            /** @description Id para pedir la página siguiente; null si no hay más */
+            next_before: null | number;
+            rows: components["schemas"]["AuditRow"][];
+        };
+        ChargeConcept: {
+            id: number;
+            name: string;
+            /** @enum {string} */
+            kind: "lost_card" | "other";
+            /** @description Pesos con 2 decimales */
+            amount: string;
+            is_active: boolean;
+        };
+        ChargeConceptInput: {
+            name: string;
+            /**
+             * @default other
+             * @enum {string}
+             */
+            kind: "lost_card" | "other";
+            /** @description 0 o más, hasta 2 decimales. El servidor acepta número o texto. */
+            amount: number | string;
+            /** @default true */
+            is_active: boolean;
+        };
+        RefundCase: {
+            id: number;
+            name: string;
+            /** @description Plazo desde el pago */
+            days: number;
+            /** @enum {string} */
+            day_type: "calendar" | "business";
+            /** @enum {string} */
+            authorized_role: "owner" | "manager";
+            is_active: boolean;
+            pct_enrollment: components["schemas"]["RefundPct"];
+            pct_monthly: components["schemas"]["RefundPct"];
+            pct_one_time: components["schemas"]["RefundPct"];
+            pct_maintenance: components["schemas"]["RefundPct"];
+            pct_loose: components["schemas"]["RefundPct"];
+        };
+        /** @description Porcentaje que se devuelve de ese concepto; null o 0 = no se devuelve. */
+        RefundPct: null | number;
+        RefundCaseInput: {
+            name: string;
+            days: number;
+            /**
+             * @default calendar
+             * @enum {string}
+             */
+            day_type: "calendar" | "business";
+            /**
+             * @default owner
+             * @enum {string}
+             */
+            authorized_role: "owner" | "manager";
+            /** @default true */
+            is_active: boolean;
+            pct_enrollment?: components["schemas"]["RefundPct"];
+            pct_monthly?: components["schemas"]["RefundPct"];
+            pct_one_time?: components["schemas"]["RefundPct"];
+            pct_maintenance?: components["schemas"]["RefundPct"];
+            pct_loose?: components["schemas"]["RefundPct"];
+        };
+        /** @enum {string} */
+        ReasonCodeUse: "identity_rejection" | "rescission" | "remote_open" | "manual_entry";
+        ReasonCode: {
+            id: number;
+            name: string;
+            use: components["schemas"]["ReasonCodeUse"];
+            is_active: boolean;
+        };
+        ReasonCodeInput: {
+            name: string;
+            use: components["schemas"]["ReasonCodeUse"];
+            /** @default true */
+            is_active: boolean;
+        };
+        TenantStripe: {
+            configured: boolean;
+            /** @description Según el prefijo de la llave; null si no hay llave */
+            mode: null | ("live" | "test");
+            webhook: boolean;
+        };
+        TenantStripeInput: {
+            /** @description sk_live_, sk_test_, rk_live_ o rk_test_ */
+            secret_key: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ExtensionOffer: {
+            can_extend: boolean;
+            /** @description Texto para mostrar al socio */
+            reason: string;
+            day_price: null | string;
+        };
+        ExtensionInput: {
+            days: number;
+        } & {
+            [key: string]: unknown;
+        };
+        ExtensionCheckout: {
+            /** Format: uri */
+            url: string;
+        };
+        OnboardingStep: {
+            /** @enum {string} */
+            key: "account" | "payment" | "identity";
+            done: boolean;
+            /**
+             * @description Solo en `identity`
+             * @enum {string}
+             */
+            status?: "pending" | "verified" | "rejected";
+        };
+        OnboardingAccess: {
+            allowed: boolean;
+            /** @description ok, gym_suspended, member_inactive, identity_rejected, pending_validation, outside_hours, no_subscription, suspended, pending_card, overdue o maintenance_unpaid */
+            reason: string;
+            message: string;
+        } & {
+            [key: string]: unknown;
+        };
+        OnboardingLegalRef: {
+            /** @enum {string} */
+            kind: "contract" | "privacy";
+            title: string;
+            version: number;
+        };
+        Onboarding: {
+            member_id: number;
+            gym: {
+                id: number;
+                name: string;
+            };
+            complete: boolean;
+            steps: components["schemas"]["OnboardingStep"][];
+            /** @description Vacío cuando la identidad ya está verificada */
+            instructions: string[];
+            access: components["schemas"]["OnboardingAccess"];
+            legal_pending: components["schemas"]["OnboardingLegalRef"][];
+        };
+        LegalPendingAccept: {
+            /** @description Versión vigente aceptada por documento */
+            accepted: {
+                [key: string]: number;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        LegalPendingResult: {
+            accepted: ("contract" | "privacy")[];
+            pending: components["schemas"]["MemberLegalDocument"][];
+        };
+        PublicBrand: {
+            name: string;
+            slug: string;
+            /** @description Siempre null por ahora */
+            logo_url: null | string;
+            primary_color: null | string;
+            accent_color: null | string;
+            updated_at: null | string;
+        };
+        StaffMemberDocument: {
+            id: number;
+            kind: components["schemas"]["StaffMemberDocumentKind"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /**
+         * @description `ine_front` e `ine_back` van juntos; `passport` los sustituye.
+         * @enum {string}
+         */
+        StaffMemberDocumentKind: "photo" | "ine_front" | "ine_back" | "passport";
+        /** @description Socio visto por el staff (lista, detalle, documentos, verificación). */
+        StaffMember: {
+            member_id: number;
+            gym: {
+                id: number;
+                name: string;
+            };
+            /** @description Nombre y apellido; cadena vacía si el usuario no los tiene. */
+            name: string;
+            email: string;
+            /** @description Puede ser cadena vacía. */
+            phone: string;
+            verification_status: components["schemas"]["StaffMemberVerificationStatus"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            verified_at: string | null;
+            /** Format: date-time */
+            rejected_at: string | null;
+            /** @description Cadena vacía si no está rechazado. */
+            rejection_reason: components["schemas"]["StaffMemberRejectionReason"] | "";
+            documents: components["schemas"]["StaffMemberDocument"][];
+            /** @description Lo que falta para validar. `identification` = INE por ambos lados o pasaporte. */
+            missing_documents: ("photo" | "identification")[];
+        };
+        /** @enum {string} */
+        StaffMemberVerificationStatus: "pending" | "verified" | "rejected";
+        /** @enum {string} */
+        StaffMemberRejectionReason: "no_coincide" | "suplantacion" | "documento_alterado" | "otro";
+        /** @description Ficha del socio para el staff (BE-510). Incluye todos los campos de `StaffMember`. */
+        StaffMemberProfile: components["schemas"]["StaffMember"] & {
+            /** @description Suscripción vigente (pending_card, active, canceling o suspended); `null` si no tiene. */
+            subscription: components["schemas"]["StaffMemberSubscription"] | null;
+            /** @description Hasta 20 cargos no cancelados, del más reciente al más antiguo. */
+            charges: components["schemas"]["StaffMemberCharge"][];
+            /** @description Cargos fallidos dentro de `charges`. */
+            failed_charges: number;
+            visits: {
+                allowed: number;
+                denied: number;
+                /** Format: date-time */
+                last_allowed_at: string | null;
+            };
+            legal: {
+                document: string;
+                kind: string;
+                version: number;
+                /** Format: date-time */
+                accepted_at: string;
+                /** @description Por ejemplo `enrollment`. */
+                channel: string;
+            }[];
+            /** @description Hasta 20 pases de invitado, del más reciente al más antiguo. */
+            guests: {
+                name: string;
+                email: string;
+                /** @enum {string} */
+                state: "used" | "cancelled" | "expired" | "pending_registration" | "pending_verification" | "authorized";
+                /** Format: date-time */
+                expires_at: string;
+            }[];
+        };
+        StaffMemberSubscription: {
+            /** @enum {string} */
+            status: "pending_card" | "active" | "canceling" | "suspended";
+            /** @description Nombre del plan. */
+            plan: string;
+            /** Format: date */
+            started_at: string;
+            /** Format: date */
+            next_charge_date: string | null;
+            /** Format: date */
+            ends_at: string | null;
+            /** Format: date-time */
+            suspended_at: string | null;
+            /** @description `administrativa` si la suspendió el staff; otro valor si fue por falta de pago. */
+            suspension_reason: string | null;
+            /** @description ISO 8601; solo si está suspendida. */
+            reconnection_deadline: string | null;
+            monthly_discount_pct: number;
+        };
+        StaffMemberCharge: {
+            id: number;
+            /** @enum {string} */
+            type: "enrollment" | "monthly" | "upgrade" | "maintenance" | "reconnection" | "extension" | "pass" | "product";
+            /** @description Decimal con dos decimales, como cadena. */
+            amount: string;
+            /** @enum {string} */
+            status: "pending" | "paid" | "failed" | "canceled" | "refunded";
+            /** Format: date */
+            due_date: string | null;
+            attempts: number;
+        };
+        StaffMemberLifecycleInput: {
+            /** @description Va a auditoría. */
+            reason: string;
+        };
+        StaffMemberLifecycleResult: {
+            member_id: number;
+            /**
+             * @description Estado de la suscripción tras la acción.
+             * @enum {string}
+             */
+            status: "rescinded" | "suspended" | "active" | "canceling" | "pending_card";
+            suspension_reason: string | null;
+        };
+        StaffMemberDocumentUpload: {
+            kind: components["schemas"]["StaffMemberDocumentKind"];
+            /**
+             * Format: binary
+             * @description JPG, PNG, WEBP o PDF (por contenido, no por extensión); máx. 8 MB. `photo` no admite PDF. Reemplaza el documento previo del mismo tipo.
+             */
+            file: string;
+        };
+        StaffMemberRejectInput: {
+            reason: components["schemas"]["StaffMemberRejectionReason"];
+        };
+        /** @description 409 `VERIFICATION_INCOMPLETE` de verify, con el formato `Error`; `detail.missing_documents` lista lo que falta. */
+        StaffMemberVerifyConflict: {
+            /** @constant */
+            code: "VERIFICATION_INCOMPLETE";
+            message: string;
+            detail: {
+                missing_documents: ("photo" | "identification")[];
+            };
+        };
+        /** @description 400 `VALIDATION_ERROR` de documents/ y reject/, con el formato `Error`; `detail.fields` trae los mensajes por campo (`file`, `reason`). */
+        StaffMemberFieldErrors: {
+            /** @constant */
+            code: "VALIDATION_ERROR";
+            message: string;
+            detail: {
+                fields: {
+                    [key: string]: string[];
+                };
+            };
+        };
+        PlatformTenant: {
+            id: number;
+            name: string;
+            slug: string | null;
+            domain: string | null;
+            is_active: boolean;
+            /** @description `null` = sin límite. */
+            gym_limit: number | null;
+            /** @description Sucursales existentes. */
+            gyms: number;
+            stripe_configured: boolean;
+            /** @description Owners sin estado `inactive` (incluye invitados y cancelados). */
+            owners: {
+                email: string;
+                /** @enum {string} */
+                status: "invited" | "active" | "cancelled";
+            }[];
+        };
+        PlatformTenantCreate: {
+            name: string;
+            /** Format: email */
+            owner_email: string;
+            /** @description Por omisión 1; `null` = sin límite. */
+            gym_limit?: number | null;
+        };
+        PlatformTenantUpdate: {
+            /** @description Obligatorio; va a auditoría. */
+            reason: string;
+            name?: string;
+            gym_limit?: number | null;
+            is_active?: boolean;
+            /** @description Vacío o `null` lo quita. Único. */
+            slug?: string | null;
+            /** @description Dominio en minúsculas; vacío o `null` lo quita. Único. */
+            domain?: string | null;
+        };
+        PlatformDevice: {
+            id: number;
+            name: string;
+            gym_id: number;
+            /** @description Nombre de la sucursal. */
+            gym: string;
+            /** @description Nombre de la organización. */
+            tenant: string;
+            /** @description `null` = toda la sucursal. */
+            area_id: number | null;
+            /** @description False si fue revocado. */
+            is_active: boolean;
+            /** Format: date-time */
+            last_seen: string | null;
+            /** @description Solo en la creación y en `rotate-key`; no se vuelve a mostrar. */
+            api_key?: string;
+        };
+        PlatformDeviceCreate: {
+            gym_id: number;
+            name: string;
+            /** @description Área de acceso de esa sucursal. */
+            area_id?: number | null;
         };
     };
     responses: {
@@ -2809,7 +4466,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Ya tiene membresía o el gimnasio no acepta inscripciones (`{detail}`) */
+            /** @description Ya tiene membresía o el gimnasio no acepta inscripciones (`Error`, `ENROLLMENT_BLOCKED`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2844,7 +4501,7 @@ export interface operations {
                     "application/json": components["schemas"]["MemberGym"];
                 };
             };
-            /** @description El cobro falló; no se creó la membresía (`{detail}`) */
+            /** @description El cobro falló; no se creó la membresía (`Error`, `CARD_SETUP_FAILED`) */
             402: {
                 headers: {
                     [name: string]: unknown;
@@ -3338,6 +4995,31 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getStaffMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Socio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
         };
     };
     updateMemberPersonalData: {
@@ -3867,6 +5549,1987 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listClassRooms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Salones */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRoom"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    createClassRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassRoomInput"];
+            };
+        };
+        responses: {
+            /** @description Salón creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRoom"];
+                };
+            };
+            /** @description Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    updateClassRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+                roomId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassRoomInput"];
+            };
+        };
+        responses: {
+            /** @description Salón actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRoom"];
+                };
+            };
+            /** @description Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description `ROOM_IN_USE`: hay clases futuras con más cupo que el nuevo aforo (`Error`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listClassActivities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Actividades */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassActivity"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    createClassActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassActivityInput"];
+            };
+        };
+        responses: {
+            /** @description Actividad creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassActivity"];
+                };
+            };
+            /** @description Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    updateClassActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+                activityId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassActivityInput"];
+            };
+        };
+        responses: {
+            /** @description Actividad actualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassActivity"];
+                };
+            };
+            /** @description Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    listStaffClassSessions: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sesiones ordenadas por inicio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffClassSession"][];
+                };
+            };
+            /** @description `VALIDATION_ERROR`: falta from/to o el rango no es de 1 a 62 días */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    createStaffClassSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffClassSessionInput"];
+            };
+        };
+        responses: {
+            /** @description Sesiones creadas */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffClassSession"][];
+                };
+            };
+            /** @description Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description `ROOM_BUSY`: el salón ya tiene una sesión programada que se empalma (`Error`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancelStaffClassSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffClassSessionCancelInput"];
+            };
+        };
+        responses: {
+            /** @description Ids cancelados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffClassSessionCancelResult"];
+                };
+            };
+            /** @description Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description `ALREADY_CANCELLED`: la clase ya estaba cancelada (`Error`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listStaffSessionReservations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reservas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffSessionReservation"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    listAccessAreas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Áreas ordenadas por nombre */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessArea"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    createAccessArea: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessAreaInput"];
+            };
+        };
+        responses: {
+            /** @description Área creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessArea"];
+                };
+            };
+            /** @description Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    updateAccessArea: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+                areaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessAreaInput"];
+            };
+        };
+        responses: {
+            /** @description Área actualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessArea"];
+                };
+            };
+            /** @description Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    listAccessClosures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cierres */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessClosure"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    createAccessClosure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessClosureInput"];
+            };
+        };
+        responses: {
+            /** @description Cierre creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessClosure"];
+                };
+            };
+            /** @description Datos no válidos: `VALIDATION_ERROR` con `detail.fields` por campo */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    cancelAccessClosure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+                closureId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cierre con `cancelled: true` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessClosure"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description `ALREADY_CANCELLED` (`Error`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    validateAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessValidateInput"];
+            };
+        };
+        responses: {
+            /** @description Decisión de acceso */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessDecision"];
+                };
+            };
+            /** @description `event_id` no es UUID o `scanned_at` sin zona horaria. Formato `Error` (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Falta `X-Device-Key`, es inválida o el dispositivo está revocado o inactivo. Formato `Error` (`NOT_AUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Credencial válida pero no es un dispositivo (`Error`, `FORBIDDEN`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    refundCharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                charge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundInput"];
+            };
+        };
+        responses: {
+            /** @description Cargo reembolsado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundResult"];
+                };
+            };
+            /** @description Falta el caso o el motivo (`VALIDATION_ERROR`, con `detail.fields`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description No reembolsable (ver códigos en la descripción) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Stripe no pudo hacer la devolución (`STRIPE_UNAVAILABLE` o `STRIPE_REFUND_FAILED`) */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getBillingRisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Socios en riesgo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRiskRow"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    listStaffPayments: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cobros y totales por estado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPayments"];
+                };
+            };
+            /** @description Fechas o rango no válidos (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    exportBillingMonth: {
+        parameters: {
+            query?: {
+                month?: string;
+                download?: "csv";
+            };
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Filas del mes (JSON) o archivo CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceExport"];
+                    "text/csv": string;
+                };
+            };
+            /** @description Mes no válido (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    getDailyReports: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Un renglón por día */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyReportRow"][];
+                };
+            };
+            /** @description Fechas o rango no válidos (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    listAudit: {
+        parameters: {
+            query?: {
+                gym_id?: number;
+                action?: string;
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de la bitácora */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+        };
+    };
+    listChargeConcepts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conceptos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeConcept"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    createChargeConcept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargeConceptInput"];
+            };
+        };
+        responses: {
+            /** @description Concepto creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeConcept"];
+                };
+            };
+            /** @description Errores por campo (`VALIDATION_ERROR`, con `detail.fields`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    updateChargeConcept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargeConceptInput"];
+            };
+        };
+        responses: {
+            /** @description Concepto actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeConcept"];
+                };
+            };
+            /** @description Errores por campo (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    listRefundCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Casos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundCase"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    createRefundCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundCaseInput"];
+            };
+        };
+        responses: {
+            /** @description Caso creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundCase"];
+                };
+            };
+            /** @description Errores por campo (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    updateRefundCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundCaseInput"];
+            };
+        };
+        responses: {
+            /** @description Caso actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundCase"];
+                };
+            };
+            /** @description Errores por campo (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    listReasonCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Motivos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReasonCode"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    createReasonCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonCodeInput"];
+            };
+        };
+        responses: {
+            /** @description Motivo creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReasonCode"];
+                };
+            };
+            /** @description Errores por campo (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    updateReasonCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonCodeInput"];
+            };
+        };
+        responses: {
+            /** @description Motivo actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReasonCode"];
+                };
+            };
+            /** @description Errores por campo (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    getTenantStripe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantStripe"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+        };
+    };
+    putTenantStripe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantStripeInput"];
+            };
+        };
+        responses: {
+            /** @description Configurado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantStripe"];
+                };
+            };
+            /** @description Llave no válida o Stripe no pudo crear el webhook */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Mensaje de error (formato DRF; ver notas del contrato) */
+                        secret_key?: string | string[];
+                    };
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+        };
+    };
+    getExtensionOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oferta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionOffer"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    startExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionInput"];
+            };
+        };
+        responses: {
+            /** @description URL de Checkout */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionCheckout"];
+                };
+            };
+            /** @description Días fuera de rango (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description No se pueden comprar días (`EXTENSION_UNAVAILABLE` o `PAYMENTS_UNAVAILABLE`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOnboarding: {
+        parameters: {
+            query?: {
+                gym?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una entrada por sucursal del cliente (ordenadas por nombre de sucursal) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+        };
+    };
+    getLegalPending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documentos por reaceptar (vacío si no hay) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberLegalDocument"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    acceptLegalPending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalPendingAccept"];
+            };
+        };
+        responses: {
+            /** @description Lo aceptado y lo que sigue pendiente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalPendingResult"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Los documentos cambiaron (`DOCUMENTS_OUTDATED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPublicBrand: {
+        parameters: {
+            query?: {
+                domain?: string;
+                slug?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marca pública */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicBrand"];
+                };
+            };
+            /** @description No hay cadena con ese dominio o slug */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMeClerk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Objeto de Clerk sin transformar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+        };
+    };
+    listStaffGymMembers: {
+        parameters: {
+            query?: {
+                verification?: "pending" | "verified" | "rejected";
+            };
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Socios */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    getStaffMemberProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ficha */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberProfile"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    rescindStaffMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffMemberLifecycleInput"];
+            };
+        };
+        responses: {
+            /** @description Membresía rescindida */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberLifecycleResult"];
+                };
+            };
+            /** @description Motivo inválido (`VALIDATION_ERROR`, `detail.fields.reason`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Sin membresía vigente (`NO_SUBSCRIPTION`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    suspendStaffMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffMemberLifecycleInput"];
+            };
+        };
+        responses: {
+            /** @description Membresía suspendida */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberLifecycleResult"];
+                };
+            };
+            /** @description Motivo inválido (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Estado que no lo permite (`NO_SUBSCRIPTION`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    restoreStaffMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffMemberLifecycleInput"];
+            };
+        };
+        responses: {
+            /** @description Membresía reactivada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberLifecycleResult"];
+                };
+            };
+            /** @description Motivo inválido (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description `NO_SUBSCRIPTION` o `NOT_ADMIN_SUSPENSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    uploadStaffMemberDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["StaffMemberDocumentUpload"];
+            };
+        };
+        responses: {
+            /** @description Documento guardado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            /** @description Falta el archivo, tipo inválido, formato no permitido o mayor a 8 MB (`Error`, `VALIDATION_ERROR` con `detail.fields.file`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberFieldErrors"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    getStaffMemberDocumentFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+                documentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archivo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    verifyStaffMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Socio validado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Faltan documentos. No usa el formato `Error`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberVerifyConflict"];
+                };
+            };
+        };
+    };
+    rejectStaffMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffMemberRejectInput"];
+            };
+        };
+        responses: {
+            /** @description Socio rechazado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            /** @description Motivo fuera del catálogo (`Error`, `VALIDATION_ERROR` con `detail.fields.reason`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberFieldErrors"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    listPlatformTenants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Organizaciones */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenant"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+        };
+    };
+    createPlatformTenant: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformTenantCreate"];
+            };
+        };
+        responses: {
+            /** @description Repetición con la misma llave; devuelve la organización existente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenant"];
+                };
+            };
+            /** @description Organización creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenant"];
+                };
+            };
+            /** @description Errores por campo (`VALIDATION_ERROR`, con `detail.fields`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            /** @description El correo ya tiene una asignación de personal (`STAFF_EMAIL_UNAVAILABLE`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updatePlatformTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformTenantUpdate"];
+            };
+        };
+        responses: {
+            /** @description Organización actualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenant"];
+                };
+            };
+            /** @description Errores por campo (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            /** @description No existe la organización (`NOT_FOUND`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `GYM_LIMIT_BELOW_USAGE` o `IDENTIFIER_TAKEN` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listPlatformDevices: {
+        parameters: {
+            query?: {
+                gym_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dispositivos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformDevice"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+        };
+    };
+    createPlatformDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformDeviceCreate"];
+            };
+        };
+        responses: {
+            /** @description Dispositivo creado, con `api_key` en claro */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformDevice"];
+                };
+            };
+            /** @description Errores por campo (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+        };
+    };
+    platformDeviceAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: number;
+                action: "revoke" | "rotate-key";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dispositivo actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformDevice"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            /** @description Dispositivo o acción inexistente (`NOT_FOUND`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dispositivo revocado (`DEVICE_REVOKED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

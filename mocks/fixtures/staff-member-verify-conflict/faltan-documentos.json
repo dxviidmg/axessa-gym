@@ -1,0 +1,10 @@
+{
+  "code": "VERIFICATION_INCOMPLETE",
+  "message": "Faltan documentos para validar.",
+  "detail": {
+    "missing_documents": [
+      "photo",
+      "identification"
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+[
+  {
+    "member_id": 7,
+    "name": "María López",
+    "reserved_at": "2026-12-12T15:30:12.123456Z"
+  },
+  {
+    "member_id": 9,
+    "name": "carlos@socio.example",
+    "reserved_at": "2026-12-13T09:02:44.000000Z"
+  }
+]

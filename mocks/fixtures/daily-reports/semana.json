@@ -1,0 +1,23 @@
+[
+  {
+    "date": "2026-12-08",
+    "accesses": 112,
+    "rejected": 4,
+    "new_members": 3,
+    "income": "1950.00"
+  },
+  {
+    "date": "2026-12-09",
+    "accesses": 98,
+    "rejected": 2,
+    "new_members": 0,
+    "income": "0.00"
+  },
+  {
+    "date": "2026-12-10",
+    "accesses": 120,
+    "rejected": 6,
+    "new_members": 1,
+    "income": "650.00"
+  }
+]

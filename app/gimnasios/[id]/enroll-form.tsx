@@ -181,11 +181,14 @@ export default function EnrollForm({
         return;
       }
       if (res.status === 409) {
-        setFormError(body?.detail ?? "No pudimos continuar.");
+        setFormError(body?.message ?? "No pudimos continuar.");
         clearEnrollDraft(gym.id);
         return await onDone();
       }
-      if (res.status === 400 && body) setErrors(body);
+      if (res.status === 400 && body?.detail?.fields) {
+        const fields: Record<string, string | string[]> = body.detail.fields;
+        setErrors(Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])));
+      }
       else setFormError("No pudimos crear tu membresía. Intenta de nuevo.");
     } catch {
       setFormError("No pudimos crear tu membresía. Intenta de nuevo.");

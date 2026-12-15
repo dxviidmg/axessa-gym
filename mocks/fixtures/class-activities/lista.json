@@ -1,0 +1,23 @@
+[
+  {
+    "id": 1,
+    "name": "Yoga",
+    "instructor": "Ana Ruiz",
+    "minutes": 60,
+    "capacity": 15,
+    "plan_ids": [
+      1,
+      2
+    ],
+    "is_active": true
+  },
+  {
+    "id": 2,
+    "name": "Spinning",
+    "instructor": "Luis Mora",
+    "minutes": 45,
+    "capacity": 12,
+    "plan_ids": [],
+    "is_active": true
+  }
+]

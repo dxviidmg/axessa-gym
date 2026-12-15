@@ -163,8 +163,8 @@ export default function ValidationFlow({ id }: { id: number }) {
     setVerifying(true);
     setError(null);
     try {
-      const { res, body } = await api<StaffMember & { detail?: string }>(`staff/members/${id}/verify/`, { method: "POST" });
-      if (!res.ok) throw new Error(body?.detail ?? "No pudimos validar al socio.");
+      const { res, body } = await api<StaffMember & { message?: string }>(`staff/members/${id}/verify/`, { method: "POST" });
+      if (!res.ok) throw new Error(body?.message ?? "No pudimos validar al socio.");
       setMember(body as StaffMember);
       try {
         sessionStorage.removeItem(visitKey(id));

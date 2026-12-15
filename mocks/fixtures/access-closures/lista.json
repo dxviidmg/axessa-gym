@@ -1,0 +1,22 @@
+[
+  {
+    "id": 3,
+    "area_id": 1,
+    "area": "Pesas",
+    "start": "2026-12-24T00:00",
+    "end": "2026-12-26T00:00",
+    "emergency": false,
+    "reason": "Mantenimiento de piso",
+    "cancelled": false
+  },
+  {
+    "id": 2,
+    "area_id": null,
+    "area": null,
+    "start": "2026-12-24T00:00",
+    "end": "2026-12-26T00:00",
+    "emergency": true,
+    "reason": "Corte de energía",
+    "cancelled": true
+  }
+]

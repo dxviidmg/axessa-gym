@@ -69,7 +69,7 @@ export default function GymView() {
             setNotice("Pago recibido. Tu membresía quedó creada; solo falta tu validación en mostrador.");
           }
         } else {
-          setNotice(body?.detail ?? "No pudimos completar el pago. No se creó tu membresía.");
+          setNotice(body?.message ?? "No pudimos completar el pago. No se creó tu membresía.");
           setPaymentProblem(true);
           await load();
         }

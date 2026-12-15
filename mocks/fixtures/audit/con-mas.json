@@ -1,0 +1,25 @@
+{
+  "next_before": 951,
+  "rows": [
+    {
+      "id": 1001,
+      "at": "2026-12-12T16:30:00Z",
+      "gym_id": 7,
+      "actor": "Sofía Ramos",
+      "action": "charge.refunded",
+      "object_type": "Charge",
+      "object_id": 4012,
+      "reason": "Cliente se arrepintió"
+    },
+    {
+      "id": 1000,
+      "at": "2026-12-12T10:00:00Z",
+      "gym_id": 7,
+      "actor": "owner@cadena.example",
+      "action": "charge_concept.updated",
+      "object_type": "ChargeConcept",
+      "object_id": 1,
+      "reason": null
+    }
+  ]
+}
