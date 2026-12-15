@@ -3,6 +3,8 @@ import Link from "next/link";
 import { ADMIN_MODULES } from "@/lib/admin-modules";
 import { moduleHref } from "@/lib/navigation";
 import ModuleWorkbench from "../../../module-workbench";
+import { demoRows } from "@/lib/demo-data";
+import PlatformConsole from "./platform-console";
 import { Redirect, useTargetBranch } from "../../branches";
 import { useStaff } from "../../shell";
 
@@ -23,7 +25,11 @@ export default function ModulePage({ id }: { id: string }) {
         </Link>
       </div>
     );
-  if (definition.group === "Plataforma")
+  if (definition.group === "Plataforma") {
+    // Sin mocks, la consola usa los endpoints reales de la plataforma.
+    if (demoRows(definition.id, "platform") === null && (definition.id === "organizaciones" || definition.id === "dispositivos"))
+      return <PlatformConsole moduleId={definition.id} />;
     return <ModuleWorkbench moduleId={definition.id} role={staff.role} gymId="platform" />;
+  }
   return <Redirect to={gymId ? moduleHref(definition.id, gymId) : null} />;
 }
