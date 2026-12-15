@@ -6,6 +6,7 @@ import { chainBranding } from "@/lib/chain-branding";
 import { branchHref, orgSections } from "@/lib/navigation";
 import ModuleWorkbench from "../../../module-workbench";
 import BrandSettings from "./brand-settings";
+import LogoSettings from "./logo-settings";
 import TeamPage from "../../modulos/[id]/team";
 import { lastBranch, useBranches } from "../../branches";
 import { useGymExperience, useStaff } from "../../shell";
@@ -48,7 +49,7 @@ export default function OrgPage({ sectionId }: { sectionId: string }) {
           <p className="notice">El nombre y el logotipo los ven tus socios en la app. Editarlos desde aquí aún no está disponible.</p>
         </section>
       )}
-      {section.id === "marca" && <BrandSettings />}
+      {section.id === "marca" && <><LogoSettings /><BrandSettings /></>}
 
       {section.id === "paquete" && (
         <section className="panel grid gap-3">

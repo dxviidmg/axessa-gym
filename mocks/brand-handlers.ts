@@ -18,7 +18,45 @@ const scenarioError = () => {
 };
 const role = () => (scenarioFor("me").body as Partial<Me>).staff?.role;
 
+// Logo: solo si hay logo o no. El mock no sirve la imagen (logo_url null).
+const logoKey = () => `mock:brand-logo:${activeScenario("me")}`;
+const logoState = (has: boolean) => ({ has_logo: has, logo_url: null, updated_at: has ? new Date().toISOString() : null });
+const hasLogo = () => {
+  try {
+    return localStorage.getItem(logoKey()) === "1";
+  } catch {
+    return false;
+  }
+};
+const setLogo = (has: boolean) => {
+  try {
+    if (has) localStorage.setItem(logoKey(), "1");
+    else localStorage.removeItem(logoKey());
+  } catch {}
+};
+const ownerOnly = () => HttpResponse.json({ code: "FORBIDDEN", message: "Solo el propietario cambia el logo.", detail: null }, { status: 403 });
+
 export const brandHandlers = [
+  http.get("*/api/staff/brand/logo/", async () => {
+    await delay(100);
+    return role() ? HttpResponse.json(logoState(hasLogo())) : HttpResponse.json({ code: "FORBIDDEN", message: "No tienes permiso.", detail: null }, { status: 403 });
+  }),
+  http.put("*/api/staff/brand/logo/", async ({ request }) => {
+    await delay(200);
+    if (role() !== "owner") return ownerOnly();
+    const file = (await request.formData().catch(() => null))?.get("file");
+    if (!(file instanceof File)) return HttpResponse.json({ code: "VALIDATION_ERROR", message: "Revisa los datos capturados.", detail: { fields: { file: ["Falta el archivo."] } } }, { status: 400 });
+    if (file.size > 1024 * 1024) return HttpResponse.json({ code: "VALIDATION_ERROR", message: "Revisa los datos capturados.", detail: { fields: { file: ["El logo pesa demasiado (máximo 1 MB)."] } } }, { status: 400 });
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return HttpResponse.json({ code: "VALIDATION_ERROR", message: "Revisa los datos capturados.", detail: { fields: { file: ["Formato no permitido. Usa PNG, JPG o WEBP."] } } }, { status: 400 });
+    setLogo(true);
+    return HttpResponse.json(logoState(true));
+  }),
+  http.delete("*/api/staff/brand/logo/", async () => {
+    await delay(150);
+    if (role() !== "owner") return ownerOnly();
+    setLogo(false);
+    return HttpResponse.json(logoState(false));
+  }),
   http.get("*/api/staff/brand/", async () => {
     await delay(120);
     return scenarioError() ?? (role() ? HttpResponse.json(read()) : HttpResponse.json({ code: "FORBIDDEN", message: "No tienes permiso.", detail: null }, { status: 403 }));

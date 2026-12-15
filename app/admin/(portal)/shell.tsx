@@ -58,8 +58,8 @@ export const useStaff = () => {
 
 // Colores de marca de la organización (docs/16). Solo el portal de staff los aplica: la consola
 // de Axessa y el superadmin conservan la identidad de Axessa. La pantalla Marca los actualiza aquí.
-type BrandState = { brand: Brand | null; setBrand: (brand: Brand) => void };
-const BrandContext = createContext<BrandState>({ brand: null, setBrand: () => {} });
+type BrandState = { brand: Brand | null; setBrand: (brand: Brand) => void; logoUrl: string | null; setLogoUrl: (url: string | null) => void };
+const BrandContext = createContext<BrandState>({ brand: null, setBrand: () => {}, logoUrl: null, setLogoUrl: () => {} });
 export const useBrand = () => useContext(BrandContext);
 
 // Experiencia del owner según el paquete contratado (03-Validacion: paquete de un solo gimnasio).
@@ -129,6 +129,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Staff | null>(null);
   const [error, setError] = useState<"load" | "denied" | null>(null);
   const [brand, setBrand] = useState<Brand | null>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const branded = !!me && !platform && me.staff.role !== "superadmin";
 
   useEffect(() => {
@@ -148,14 +149,18 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     api<Brand>("staff/brand/")
       .then(({ res, body }) => res.ok && body && setBrand(body))
       .catch(() => {});
+    // El logo es opcional: sin él (o si falla) el encabezado queda con el texto de siempre.
+    api<{ logo_url: string | null }>("staff/brand/logo/")
+      .then(({ res, body }) => res.ok && body && setLogoUrl(body.logo_url))
+      .catch(() => {});
   }, [api, branded]);
 
   const logout = () => signOut();
 
   return (
     <BranchesProvider enabled={!!me}>
-      <BrandContext.Provider value={{ brand, setBrand }}>
-      <Frame me={me} platform={platform} logout={logout} brand={branded ? brand : null}>
+      <BrandContext.Provider value={{ brand, setBrand, logoUrl, setLogoUrl }}>
+      <Frame me={me} platform={platform} logout={logout} brand={branded ? brand : null} logoUrl={branded ? logoUrl : null}>
         {error ? (
           <div className="panel grid max-w-2xl gap-4">
             <p role="alert">
@@ -284,7 +289,7 @@ function useMenu(me: Staff | null, platform: boolean, pathname: string) {
 }
 
 // Marco del portal: barra superior, menú lateral y contenido.
-function Frame({ me, platform, logout, brand, children }: { me: Staff | null; platform: boolean; logout: () => void; brand: Brand | null; children: React.ReactNode }) {
+function Frame({ me, platform, logout, brand, logoUrl, children }: { me: Staff | null; platform: boolean; logout: () => void; brand: Brand | null; logoUrl: string | null; children: React.ReactNode }) {
   const pathname = usePathname();
   const profile = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
@@ -362,6 +367,8 @@ function Frame({ me, platform, logout, brand, children }: { me: Staff | null; pl
           <Menu size={22} aria-hidden />
         </button>
         <div className="admin-brand">
+          {/* eslint-disable-next-line @next/next/no-img-element -- logo público de la cadena, de otro origen */}
+          {logoUrl && <img src={logoUrl} alt="" className="admin-brand-logo" />}
           Axessa
           <span className="admin-brand-caption">{platform ? "Consola" : "Portal Admin"}</span>
         </div>
