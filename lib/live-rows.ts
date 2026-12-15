@@ -90,6 +90,10 @@ const formatWeekly = (days: AreaDay[]) => {
 };
 type Area = { id: number; name: string; open_24h: boolean; is_active: boolean; plan_ids: number[]; days: AreaDay[] };
 type Closure = { id: number; area_id: number | null; area: string | null; start: string; end: string; emergency: boolean; reason: string; cancelled: boolean };
+const PCTS = ["pct_enrollment", "pct_monthly", "pct_one_time", "pct_maintenance", "pct_loose"];
+const REASON_USES: Record<string, string> = {
+  "Rechazo de identidad": "identity_rejection", "Rescisión": "rescission", "Apertura remota": "remote_open", "Entrada manual": "manual_entry",
+};
 const WHOLE_GYM = "Toda la sucursal";
 const state = (active: boolean) => (active ? "Activo" : "Inactivo");
 
@@ -159,6 +163,48 @@ export const LIVE_READERS: Record<string, Reader> = {
     cancel: {
       path: (gym, id) => `staff/gyms/${gym}/closures/${id}/cancel/`,
       label: "Cancelar cierre", confirm: "Confirmar cancelación", hidden: (row) => row.status === "Cancelado",
+    },
+  },
+  conceptos: {
+    path: (gym) => `staff/gyms/${gym}/charge-concepts/`,
+    rows: (body) =>
+      (body as { id: number; name: string; kind: string; amount: string; is_active: boolean }[]).map((c) => ({
+        id: String(c.id), name: c.name, type: c.kind === "lost_card" ? "Tarjeta perdida" : "Otro", amount: c.amount, active: state(c.is_active),
+      })),
+    write: {
+      toBody: (d) => ({
+        name: d.name.trim(), kind: d.type === "Tarjeta perdida" ? "lost_card" : "other", amount: d.amount, is_active: d.active !== "Inactivo",
+      }),
+    },
+  },
+  reembolsos: {
+    path: (gym) => `staff/gyms/${gym}/refund-cases/`,
+    rows: (body) =>
+      (body as Record<string, unknown>[]).map((c) => ({
+        id: String(c.id), name: String(c.name), days: String(c.days),
+        day_type: c.day_type === "business" ? "Días hábiles" : "Días naturales",
+        authorized_role: c.authorized_role === "manager" ? "Gerente" : "Propietario",
+        ...Object.fromEntries(PCTS.map((k) => [k, c[k] == null ? "" : String(c[k])])),
+        active: state(c.is_active as boolean),
+      })),
+    write: {
+      toBody: (d) => ({
+        name: d.name.trim(), days: Number(d.days),
+        day_type: d.day_type === "Días hábiles" ? "business" : "calendar",
+        authorized_role: d.authorized_role === "Gerente" ? "manager" : "owner",
+        ...Object.fromEntries(PCTS.map((k) => [k, d[k] ? Number(d[k]) : null])),
+        is_active: d.active !== "Inactivo",
+      }),
+    },
+  },
+  motivos: {
+    path: (gym) => `staff/gyms/${gym}/reason-codes/`,
+    rows: (body) =>
+      (body as { id: number; name: string; use: string; is_active: boolean }[]).map((r) => ({
+        id: String(r.id), name: r.name, type: Object.entries(REASON_USES).find(([, v]) => v === r.use)?.[0] ?? r.use, active: state(r.is_active),
+      })),
+    write: {
+      toBody: (d) => ({ name: d.name.trim(), use: REASON_USES[d.type] ?? d.type, is_active: d.active !== "Inactivo" }),
     },
   },
   actividades: {

@@ -54,7 +54,7 @@ test('un cierre normal exige 48 horas de aviso; uno de emergencia no', () => {
 });
 
 test('un caso de reembolso debe devolver al menos un cobro', () => {
-  const base = { name: 'Revocación', days: '10', day_type: 'Días hábiles', authorized_role: 'Propietario' };
+  const base = { name: 'Revocación', days: '10', day_type: 'Días hábiles', authorized_role: 'Propietario', active: 'Activo' };
   assert.match(validateModule('reembolsos', base, []), /al menos un cobro/);
   assert.match(validateModule('reembolsos', { ...base, pct_monthly: '0' }, []), /al menos un cobro/);
   assert.equal(validateModule('reembolsos', { ...base, pct_monthly: '100' }, []), null);
