@@ -27,13 +27,17 @@ function Workbench({ module, role, gymId, startCreating, nested }: { module: Mod
   const api = useStaffApi();
   const [live, setLive] = useState<{ rows: LiveRow[] | null; error: string }>({ rows: null, error: "" });
   const [attempt, setAttempt] = useState(0);
-  const [ctx, setCtx] = useState<LiveContext>({ plans: [] });
+  const [ctx, setCtx] = useState<LiveContext>({ plans: [], areas: [] });
   useEffect(() => {
     if (!reader) return;
     let current = true;
     (async () => {
-      const plans = reader.needsPlans ? await api<{ id: number; name: string }[]>(`staff/gyms/${gymId}/plans/`) : null;
-      const context: LiveContext = { plans: plans?.res.ok && Array.isArray(plans.body) ? plans.body.map((p) => ({ id: p.id, name: p.name })) : [] };
+      const list = async (needed: "plans" | "areas") => {
+        if (!reader.needs?.includes(needed)) return [];
+        const got = await api<{ id: number; name: string }[]>(needed === "plans" ? `staff/gyms/${gymId}/plans/` : `staff/gyms/${gymId}/access-areas/`);
+        return got.res.ok && Array.isArray(got.body) ? got.body.map((p) => ({ id: p.id, name: p.name })) : [];
+      };
+      const context: LiveContext = { plans: await list("plans"), areas: await list("areas") };
       if (current) setCtx(context);
       return { context, ...(await api<unknown & { message?: string }>(reader.path(gymId))) };
     })().then(({ res, body, context }) => {
@@ -56,6 +60,7 @@ function Workbench({ module, role, gymId, startCreating, nested }: { module: Mod
   const [detail, setDetail] = useState<DemoRow | null>(null);
   const [remoteState, setRemoteState] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const [cancelScope, setCancelScope] = useState("Solo esta sesión");
   const [cancelReason, setCancelReason] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -96,6 +101,14 @@ function Workbench({ module, role, gymId, startCreating, nested }: { module: Mod
       setCreating(false); setEditing(null); setError(""); setMessage("Cambios guardados."); setAttempt(n => n + 1); focusTitle();
     } catch { setError("No pudimos guardar. Revisa tu conexión."); } finally { setSaving(false); }
   };
+  const cancelRow = async (row: DemoRow) => {
+    setSaving(true); setConfirming(null);
+    try {
+      const { res, body } = await api<{ message?: string }>(reader!.cancel!.path(gymId, row.id));
+      if (!res.ok) { setError(body?.message ?? "No pudimos cancelar."); return; }
+      setError(""); setMessage("Cierre cancelado."); setAttempt(n => n + 1);
+    } catch { setError("No pudimos cancelar. Revisa tu conexión."); } finally { setSaving(false); }
+  };
   const exportCsv = () => {
     const keys = [...new Set(shown.flatMap(row => Object.keys(row)))];
     const cell = (value: string) => `"${(/^[=+@\-]/.test(value) ? "'" + value : value).replaceAll('"', '""')}"`;
@@ -115,6 +128,7 @@ function Workbench({ module, role, gymId, startCreating, nested }: { module: Mod
     {!reader && <p className="notice mb-6"><strong>Modo demostración.</strong> Datos de ejemplo y cambios en memoria. No modifica tu gimnasio, envía mensajes, cobra ni abre puertas. Al recargar se restablece.</p>}
     {module.note && <p className="caption mb-6">{module.note}</p>}
     {message && <p role="status" className="notice mb-5">{message}</p>}
+    {!formOpen && error && <p role="alert" className="error mb-5">{error}</p>}
     {module.id === "recepcion" ? <AssistedEnrollment gymId={gymId} /> : formOpen ? <form className="panel" onSubmit={finish}>
       <button type="button" className="quiet gap-2 mb-5" onClick={() => { setCreating(false); setEditing(null); }}><ArrowLeft size={16} />Cancelar edición</button>
       <h2 className="font-display text-2xl mb-6">{editing !== null ? "Editar" : module.action}{reader ? "" : " · Vista previa"}</h2>
@@ -136,7 +150,7 @@ function Workbench({ module, role, gymId, startCreating, nested }: { module: Mod
         <label><span className="label block mb-2">Estado</span><select className="input" value={filter} onChange={event => setFilter(event.target.value)}><option value="">Todos</option>{[...new Set(rows.flatMap(row => [row.status, row.active].filter(Boolean)))].map(status => <option key={status}>{status}</option>)}</select></label>
         <button className="secondary self-end" disabled={!shown.length} onClick={exportCsv}><Download size={16} />{reader ? "Exportar CSV" : "Exportar demo"}</button>
       </div>}
-      {!shown.length ? (!rows.length && module.empty ? <div className="panel text-center py-12"><h2 className="font-display text-2xl mb-3">{module.empty.title}</h2><p className="muted mx-auto max-w-xl">{module.empty.text}</p>{canEdit ? <button className="primary mt-6" onClick={() => start()}><Plus size={18} />{module.empty.action}</button> : <p className="caption mt-4">Pídele al propietario que lo configure.</p>}</div> : <div className="panel text-center py-12"><h2 className="font-display text-2xl mb-3">{query || filter ? "Sin coincidencias" : reader ? "Sin registros" : "Sin registros en esta demostración"}</h2>{!reader && <p className="muted">Esto no representa el estado de los datos reales de tu gimnasio.</p>}</div>) : <div className="overflow-x-auto rounded-2xl border border-neutral-700"><table className="w-full text-left text-sm"><thead className="bg-neutral-900"><tr><th className="p-4">Registro</th><th className="p-4">Detalle</th><th className="p-4">Estado</th><th className="p-4">Acciones</th></tr></thead><tbody>{shown.map((row, index) => <tr key={index} className="border-t border-neutral-700"><td className="p-4 font-semibold">{row.name || row.email}</td><td className="p-4 text-neutral-400">{summary(module, row)}</td><td className="p-4"><StatusBadge tone={toneOf(row.active || row.status)}>{row.active || STATUS_LABEL[row.status] || row.status || "Ejemplo"}</StatusBadge></td><td className="p-4"><button className="quiet mr-3" onClick={() => { setDetail(row); setRemoteState(""); }}>Ver detalle</button>{canEdit && module.id !== "accesos" && <button className="quiet" onClick={() => start(row, rows.indexOf(row))}>Editar</button>}</td></tr>)}</tbody></table></div>}
+      {!shown.length ? (!rows.length && module.empty ? <div className="panel text-center py-12"><h2 className="font-display text-2xl mb-3">{module.empty.title}</h2><p className="muted mx-auto max-w-xl">{module.empty.text}</p>{canEdit ? <button className="primary mt-6" onClick={() => start()}><Plus size={18} />{module.empty.action}</button> : <p className="caption mt-4">Pídele al propietario que lo configure.</p>}</div> : <div className="panel text-center py-12"><h2 className="font-display text-2xl mb-3">{query || filter ? "Sin coincidencias" : reader ? "Sin registros" : "Sin registros en esta demostración"}</h2>{!reader && <p className="muted">Esto no representa el estado de los datos reales de tu gimnasio.</p>}</div>) : <div className="overflow-x-auto rounded-2xl border border-neutral-700"><table className="w-full text-left text-sm"><thead className="bg-neutral-900"><tr><th className="p-4">Registro</th><th className="p-4">Detalle</th><th className="p-4">Estado</th><th className="p-4">Acciones</th></tr></thead><tbody>{shown.map((row, index) => <tr key={index} className="border-t border-neutral-700"><td className="p-4 font-semibold">{row.name || row.email}</td><td className="p-4 text-neutral-400">{summary(module, row)}</td><td className="p-4"><StatusBadge tone={toneOf(row.active || row.status)}>{row.active || STATUS_LABEL[row.status] || row.status || "Ejemplo"}</StatusBadge></td><td className="p-4"><button className="quiet mr-3" onClick={() => { setDetail(row); setRemoteState(""); }}>Ver detalle</button>{canEdit && module.id !== "accesos" && !reader?.write?.createOnly && <button className="quiet" onClick={() => start(row, rows.indexOf(row))}>Editar</button>}{canEdit && reader?.cancel && !reader.cancel.hidden(row) && (confirming === row.id ? <button className="danger" disabled={saving} onClick={() => cancelRow(row)}>{reader.cancel.confirm}</button> : <button className="danger-outline" disabled={saving} onClick={() => setConfirming(row.id)}>{reader.cancel.label}</button>)}</td></tr>)}</tbody></table></div>}
     </>}
     {detail && <section className="panel mt-6" aria-label="Detalle seleccionado"><div className="flex justify-between gap-3"><h2 className="font-display text-2xl mb-4">{detail.name || "Solicitud de apertura"}</h2><button className="quiet" onClick={() => setDetail(null)}>Cerrar detalle</button></div><dl className="grid gap-3 sm:grid-cols-2">{Object.entries(detail).map(([key, value]) => <div key={key}><dt className="caption">{module.fields.find(field => field.key === key)?.label || key}</dt><dd className="break-words">{value}</dd></div>)}</dl>
       {module.id === "accesos" && remoteState && <div className="mt-6"><p role="status" className="notice">{remoteState === "waiting" ? "Simulación: orden aceptada, esperando al gateway. Aún no hay apertura confirmada." : remoteState === "confirmed" ? "Simulación: apertura confirmada por el gateway. No confirma paso físico." : remoteState === "manual" ? "Simulación: entrada manual registrada con motivo." : "Simulación: el gateway no confirmó la apertura. No se reintenta automáticamente."}</p>
