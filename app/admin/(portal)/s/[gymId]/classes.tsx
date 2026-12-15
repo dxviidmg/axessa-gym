@@ -24,6 +24,7 @@ import {
   type Session,
 } from "@/lib/class-schedule";
 import { usePrototype, type DemoRow } from "../../../prototype-store";
+import type { components } from "@/lib/api/schema";
 import { useStaffApi } from "../../../staff-api";
 import { useStaff } from "../../shell";
 import { StatusBadge } from "../../../ui";
@@ -39,6 +40,24 @@ const toRoom = (r: DemoRow): Room => ({ name: r.name, capacity: Number(r.capacit
 const toActivity = (r: DemoRow): Activity => ({ name: r.name, instructor: r.instructor, minutes: Number(r.minutes), capacity: Number(r.capacity) });
 const toSession = (r: DemoRow): Session => ({ ...(r as unknown as Session), capacity: Number(r.capacity) });
 const toRow = (s: Session): DemoRow => ({ ...s, capacity: String(s.capacity) });
+
+// Datos reales (sin mocks): salones, actividades y clases del backend.
+type ApiRoom = components["schemas"]["ClassRoom"];
+type ApiActivity = components["schemas"]["ClassActivity"];
+type ApiSession = components["schemas"]["StaffClassSession"];
+type Reservation = components["schemas"]["StaffSessionReservation"];
+const isoDay = (offset: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const fromApi = (s: ApiSession): Session & { booked: number } => ({
+  id: String(s.id),
+  // El servidor solo dice si es de una serie; se agrupa por actividad, salón y hora para contar «las siguientes».
+  series: s.series ? `serie-${s.activity.id}-${s.room.id}-${s.start.slice(11)}` : String(s.id),
+  activity: s.activity.name, room: s.room.name, instructor: s.instructor, start: s.start, end: s.end,
+  capacity: s.capacity, booked: s.booked, status: s.status === "cancelled" ? "cancelled" : "scheduled",
+});
 
 const nowLocal = () => {
   const d = new Date();
@@ -56,10 +75,21 @@ type Draft = { activity: string; room: string; date: string; time: string; capac
 export default function ClassesAgenda({ gymId }: { gymId: number }) {
   const { staff } = useStaff();
   const store = usePrototype();
-  const rooms = activeRows(store.rows[`${gymId}:salones`] ?? defaults("salones", gymId)).map(toRoom);
-  const activities = activeRows(store.rows[`${gymId}:actividades`] ?? defaults("actividades", gymId)).map(toActivity);
+  const live = demoRows("salones", String(gymId)) === null;
+  const [remote, setRemote] = useState<{ rooms: ApiRoom[]; activities: ApiActivity[]; sessions: ApiSession[]; loaded: boolean; error: string }>({ rooms: [], activities: [], sessions: [], loaded: false, error: "" });
+  const [reload, setReload] = useState(0);
+  const [past, setPast] = useState(false);
+  const rooms = live
+    ? remote.rooms.filter((r) => r.is_active).map((r) => ({ name: r.name, capacity: r.capacity, opens: r.opens_at, closes: r.closes_at }))
+    : activeRows(store.rows[`${gymId}:salones`] ?? defaults("salones", gymId)).map(toRoom);
+  const activities = live
+    ? remote.activities.filter((a) => a.is_active).map((a) => ({ name: a.name, instructor: a.instructor, minutes: a.minutes, capacity: a.capacity }))
+    : activeRows(store.rows[`${gymId}:actividades`] ?? defaults("actividades", gymId)).map(toActivity);
   const scope = `${gymId}:clases`;
-  const sessions = useMemo(() => (store.rows[scope] ?? defaults("clases", gymId)).map(toSession), [store.rows, scope, gymId]);
+  const sessions = useMemo(
+    () => (live ? remote.sessions.map(fromApi) : (store.rows[scope] ?? defaults("clases", gymId)).map(toSession)),
+    [live, remote.sessions, store.rows, scope, gymId],
+  );
   const canSchedule = staff.role === "owner" || staff.role === "manager";
   const owner = staff.role === "owner";
 
@@ -69,7 +99,8 @@ export default function ClassesAgenda({ gymId }: { gymId: number }) {
   const [message, setMessage] = useState("");
   const [roomFilter, setRoomFilter] = useState("");
   const [cancelling, setCancelling] = useState<Session | null>(null);
-  const [past, setPast] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
   const api = useStaffApi();
   const [settings, setSettings] = useState<ClassSettings | null | "error">(null);
 
@@ -82,6 +113,27 @@ export default function ClassesAgenda({ gymId }: { gymId: number }) {
       active = false;
     };
   }, [api, gymId]);
+  useEffect(() => {
+    if (!live) return;
+    let current = true;
+    // El servidor limita el rango a 62 días: próximas hacia adelante, anteriores hacia atrás.
+    const [from, to] = past ? [isoDay(-62), isoDay(0)] : [isoDay(0), isoDay(62)];
+    Promise.all([
+      api<ApiRoom[]>(`staff/gyms/${gymId}/rooms/`),
+      api<ApiActivity[]>(`staff/gyms/${gymId}/activities/`),
+      api<ApiSession[]>(`staff/gyms/${gymId}/sessions/?from=${from}&to=${to}`),
+    ])
+      .then(([r, a, s]) => {
+        if (!current) return;
+        if (r.res.ok && a.res.ok && s.res.ok && Array.isArray(r.body) && Array.isArray(a.body) && Array.isArray(s.body))
+          setRemote({ rooms: r.body, activities: a.body, sessions: s.body, loaded: true, error: "" });
+        else setRemote((x) => ({ ...x, error: "No pudimos consultar las clases. Intenta de nuevo." }));
+      })
+      .catch(() => current && setRemote((x) => ({ ...x, error: "No pudimos consultar las clases. Revisa tu conexión." })));
+    return () => {
+      current = false;
+    };
+  }, [api, gymId, live, past, reload]);
   const heading = useRef<HTMLHeadingElement>(null);
 
   const ready = rooms.length > 0 && activities.length > 0;
@@ -120,9 +172,57 @@ export default function ClassesAgenda({ gymId }: { gymId: number }) {
       return next;
     });
 
+  const showServerError = (body: { message?: string; detail?: { fields?: Record<string, string[]> } } | null, fallback: string) =>
+    [body?.message ?? fallback, ...Object.values(body?.detail?.fields ?? {}).flat()].join(" ");
+
+  const saveLive = async () => {
+    if (!draft) return;
+    const activity = remote.activities.find((a) => a.is_active && a.name === draft.activity);
+    const room = remote.rooms.find((r) => r.is_active && r.name === draft.room);
+    if (!activity || !room) return setError("Elige una actividad y un salón activos.");
+    setBusy(true);
+    try {
+      const { res, body } = await api<ApiSession[] & { message?: string; detail?: { fields?: Record<string, string[]> } }>(`staff/gyms/${gymId}/sessions/`, {
+        method: "POST",
+        body: JSON.stringify({
+          activity_id: activity.id, room_id: room.id, start: `${draft.date}T${draft.time}`, capacity: Number(draft.capacity),
+          ...(draft.repeat === "weekly" ? { repeat_weekly: true, weekdays: draft.weekdays, until: draft.until } : {}),
+        }),
+      });
+      if (!res.ok || !Array.isArray(body)) return setError(showServerError(body as never, "No pudimos programar la clase."));
+      setOpen(false);
+      setError("");
+      setMessage(body.length === 1 ? `Clase programada el ${formatDay(body[0].start.slice(0, 10))}.` : `${body.length} clases programadas.`);
+      setReload((n) => n + 1);
+      requestAnimationFrame(() => heading.current?.focus());
+    } catch {
+      setError("No pudimos programar la clase. Revisa tu conexión.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancelLive = async (s: Session, scopeChoice: "one" | "following", reason: string) => {
+    setBusy(true);
+    try {
+      const { res, body } = await api<{ cancelled?: number[]; message?: string }>(`staff/gyms/${gymId}/sessions/${s.id}/cancel/`, {
+        method: "POST", body: JSON.stringify({ scope: scopeChoice === "one" ? "this" : "following", reason }),
+      });
+      if (!res.ok) return setMessage(body?.message ?? "No pudimos cancelar la clase.");
+      setCancelling(null);
+      setMessage(`${body?.cancelled?.length === 1 ? "Clase cancelada" : `${body?.cancelled?.length ?? 0} clases canceladas`}. Se avisa por correo a los socios con reserva.`);
+      setReload((n) => n + 1);
+    } catch {
+      setMessage("No pudimos cancelar la clase. Revisa tu conexión.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (!draft) return;
+    if (live) return void saveLive();
     const activity = activities.find((a) => a.name === draft.activity)!;
     const room = rooms.find((r) => r.name === draft.room)!;
     const result = planSessions(
@@ -168,13 +268,21 @@ export default function ClassesAgenda({ gymId }: { gymId: number }) {
           </button>
         )}
       </div>
-      <p className="notice">
-        <strong>Modo demostración.</strong> Las clases se guardan solo en este navegador mientras no recargues. No se avisa a ningún socio.
-      </p>
+      {!live && (
+        <p className="notice">
+          <strong>Modo demostración.</strong> Las clases se guardan solo en este navegador mientras no recargues. No se avisa a ningún socio.
+        </p>
+      )}
+      {live && remote.error && (
+        <div role="alert" className="notice">
+          {remote.error}
+          <button className="quiet ml-3" onClick={() => setReload((n) => n + 1)}>Reintentar</button>
+        </div>
+      )}
 
       <BookingNotice settings={settings} gymId={gymId} owner={owner} />
 
-      {!ready && <Prerequisites gymId={gymId} rooms={rooms.length} activities={activities.length} owner={owner} />}
+      {(!live || remote.loaded) && !ready && <Prerequisites gymId={gymId} rooms={rooms.length} activities={activities.length} owner={owner} />}
 
       {open && draft && selectedActivity && selectedRoom && (
         <form className="panel grid gap-5" onSubmit={save} aria-labelledby="schedule-title">
@@ -261,7 +369,7 @@ export default function ClassesAgenda({ gymId }: { gymId: number }) {
             </p>
           )}
           <div className="flex flex-wrap gap-3">
-            <button className="primary">Programar</button>
+            <button className="primary" disabled={busy}>{busy ? "Programando…" : "Programar"}</button>
             <button type="button" className="secondary" onClick={() => setOpen(false)}>
               Cancelar
             </button>
@@ -315,10 +423,15 @@ export default function ClassesAgenda({ gymId }: { gymId: number }) {
                           {s.start.slice(11)}–{s.end.slice(11)} · {s.activity}
                         </p>
                         <p className="caption mt-1">
-                          {s.room} · {s.instructor} · 0 de {s.capacity} lugares reservados
+                          {s.room} · {s.instructor} · {(s as Session & { booked?: number }).booked ?? 0} de {s.capacity} lugares reservados
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
+                        {live && (s as Session & { booked?: number }).booked ? (
+                          <button className="quiet btn-sm" aria-expanded={viewing === s.id} onClick={() => setViewing(viewing === s.id ? null : s.id)}>
+                            Ver reservas
+                          </button>
+                        ) : null}
                         <StatusBadge tone={sessionState(s, now) === "scheduled" ? "info" : "neutral"}>{STATE_LABEL[sessionState(s, now)]}</StatusBadge>
                         {canSchedule && sessionState(s, now) === "scheduled" && (
                           <button className="danger-outline btn-sm" onClick={() => setCancelling(s)}>
@@ -326,12 +439,15 @@ export default function ClassesAgenda({ gymId }: { gymId: number }) {
                           </button>
                         )}
                       </div>
+                      {viewing === s.id && <ReservationList gymId={gymId} sessionId={s.id} />}
                       {cancelling?.id === s.id && (
                         <CancelForm
+                          busy={busy}
                           session={s}
                           series={sessions.filter((x) => x.series === s.series && sessionState(x, now) === "scheduled" && x.start >= s.start).length}
                           onClose={() => setCancelling(null)}
                           onConfirm={(scopeChoice, reason) => {
+                            if (live) return void cancelLive(s, scopeChoice, reason);
                             store.setRows(scope, cancelSessions(sessions, s, scopeChoice).map(toRow));
                             store.log(scope, `Cancelar ${s.activity}`, reason);
                             setCancelling(null);
@@ -348,6 +464,31 @@ export default function ClassesAgenda({ gymId }: { gymId: number }) {
         </section>
       )}
     </div>
+  );
+}
+
+// Socios con reserva confirmada en una clase (solo con datos reales).
+function ReservationList({ gymId, sessionId }: { gymId: number; sessionId: string }) {
+  const api = useStaffApi();
+  const [state, setState] = useState<Reservation[] | "error" | null>(null);
+  useEffect(() => {
+    let current = true;
+    api<Reservation[]>(`staff/gyms/${gymId}/sessions/${sessionId}/reservations/`)
+      .then(({ res, body }) => current && setState(res.ok && Array.isArray(body) ? body : "error"))
+      .catch(() => current && setState("error"));
+    return () => {
+      current = false;
+    };
+  }, [api, gymId, sessionId]);
+  if (state === null) return <p role="status" className="caption w-full">Consultando reservas…</p>;
+  if (state === "error") return <p role="alert" className="error w-full">No pudimos consultar las reservas.</p>;
+  if (!state.length) return <p className="caption w-full">Nadie tiene reserva en esta clase.</p>;
+  return (
+    <ul className="grid w-full gap-1 border-t border-neutral-700 pt-3">
+      {state.map((r) => (
+        <li key={r.member_id} className="caption">{r.name}</li>
+      ))}
+    </ul>
   );
 }
 
@@ -421,9 +562,11 @@ function Prerequisites({ gymId, rooms, activities, owner }: { gymId: number; roo
 function CancelForm({
   session,
   series,
+  busy,
   onClose,
   onConfirm,
 }: {
+  busy: boolean;
   session: Session;
   series: number;
   onClose: () => void;
@@ -457,7 +600,7 @@ function CancelForm({
         <input required className="input mt-2" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ej.: El instructor no puede asistir" />
       </label>
       <div className="flex gap-3">
-        <button className="danger">Cancelar clase</button>
+        <button className="danger" disabled={busy}>{busy ? "Cancelando…" : "Cancelar clase"}</button>
         <button type="button" className="secondary" onClick={onClose}>
           Volver
         </button>
