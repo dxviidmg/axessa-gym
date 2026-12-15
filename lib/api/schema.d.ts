@@ -1628,6 +1628,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/brand/logo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Logo de la cadena por dominio o slug, sin autenticar
+         * @description Devuelve la imagen (PNG, JPEG o WebP) con `Cache-Control: public, max-age=300`. Usar la
+         *     `logo_url` de `GET /api/public/brand/` en lugar de armar esta ruta.
+         */
+        get: operations["getPublicBrandLogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/brand/logo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estado del logo de la organización
+         * @description Cualquier personal de la organización. El superadmin recibe `has_logo: false`.
+         */
+        get: operations["getBrandLogo"];
+        /**
+         * Subir o reemplazar el logo
+         * @description Solo owner. `multipart/form-data` con `file`: PNG, JPG o WEBP de hasta 1 MB, validado por su
+         *     firma (no por extensión). No acepta SVG. El logo anterior no se conserva.
+         */
+        put: operations["saveBrandLogo"];
+        post?: never;
+        /**
+         * Quitar el logo
+         * @description Solo owner. Si no hay logo responde igual 200 con `has_logo: false`.
+         */
+        delete: operations["deleteBrandLogo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/clerk/": {
         parameters: {
             query?: never;
@@ -3146,10 +3196,16 @@ export interface components {
             accepted: ("contract" | "privacy")[];
             pending: components["schemas"]["MemberLegalDocument"][];
         };
+        BrandLogo: {
+            has_logo: boolean;
+            /** @description URL pública del logo; null si no hay logo o la cadena no tiene dominio ni slug con que resolverlo. */
+            logo_url: null | string;
+            updated_at: null | string;
+        };
         PublicBrand: {
             name: string;
             slug: string;
-            /** @description Siempre null por ahora */
+            /** @description URL absoluta del logo (`/api/public/brand/logo/`), o null si la cadena no subió uno o no tiene dominio ni slug. */
             logo_url: null | string;
             primary_color: null | string;
             accent_color: null | string;
@@ -6940,11 +6996,125 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        detail?: string;
-                    };
+                    "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getPublicBrandLogo: {
+        parameters: {
+            query?: {
+                domain?: string;
+                slug?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imagen del logo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description No hay cadena con ese dominio o slug, o no tiene logo (`NOT_FOUND`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getBrandLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado del logo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandLogo"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+        };
+    };
+    saveBrandLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Logo guardado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandLogo"];
+                };
+            };
+            /** @description Falta el archivo, formato no permitido o pesa más de 1 MB (`VALIDATION_ERROR` con `detail.fields.file`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+        };
+    };
+    deleteBrandLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Logo eliminado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandLogo"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
         };
     };
     getMeClerk: {

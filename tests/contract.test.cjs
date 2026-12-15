@@ -35,6 +35,7 @@ const CONTRACTS = {
   me: schema('Me'),
   'staff-gyms': { type: 'array', items: schema('StaffGym') },
   errors: schema('Error'),
+  'brand-logo': schema('BrandLogo'),
   'class-rooms': { type: 'array', items: schema('ClassRoom') },
   'class-activities': { type: 'array', items: schema('ClassActivity') },
   'staff-sessions': { type: 'array', items: schema('StaffClassSession') },

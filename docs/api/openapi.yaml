@@ -3450,10 +3450,90 @@ paths:
           description: No hay cadena con ese dominio o slug
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  detail: {type: string}
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/public/brand/logo/:
+    get:
+      operationId: getPublicBrandLogo
+      summary: Logo de la cadena por dominio o slug, sin autenticar
+      description: |
+        Devuelve la imagen (PNG, JPEG o WebP) con `Cache-Control: public, max-age=300`. Usar la
+        `logo_url` de `GET /api/public/brand/` en lugar de armar esta ruta.
+      x-estado: existe
+      security: []
+      parameters:
+        - {in: query, name: domain, schema: {type: string}}
+        - {in: query, name: slug, schema: {type: string}}
+      responses:
+        "200":
+          description: Imagen del logo
+          content:
+            image/png: {schema: {type: string, format: binary}}
+            image/jpeg: {schema: {type: string, format: binary}}
+            image/webp: {schema: {type: string, format: binary}}
+        "404":
+          description: No hay cadena con ese dominio o slug, o no tiene logo (`NOT_FOUND`)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/staff/brand/logo/:
+    get:
+      operationId: getBrandLogo
+      summary: Estado del logo de la organización
+      description: "Cualquier personal de la organización. El superadmin recibe `has_logo: false`."
+      x-estado: existe
+      responses:
+        "200":
+          description: Estado del logo
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BrandLogo"}
+              examples:
+                con-logo: {externalValue: ../../mocks/fixtures/brand-logo/con-logo.json}
+                sin-logo: {externalValue: ../../mocks/fixtures/brand-logo/sin-logo.json}
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+    put:
+      operationId: saveBrandLogo
+      summary: Subir o reemplazar el logo
+      description: |
+        Solo owner. `multipart/form-data` con `file`: PNG, JPG o WEBP de hasta 1 MB, validado por su
+        firma (no por extensión). No acepta SVG. El logo anterior no se conserva.
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        "200":
+          description: Logo guardado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BrandLogo"}
+        "400":
+          description: Falta el archivo, formato no permitido o pesa más de 1 MB (`VALIDATION_ERROR` con `detail.fields.file`)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
+    delete:
+      operationId: deleteBrandLogo
+      summary: Quitar el logo
+      description: "Solo owner. Si no hay logo responde igual 200 con `has_logo: false`."
+      x-estado: existe
+      responses:
+        "200":
+          description: Logo eliminado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BrandLogo"}
+        "401": {$ref: "#/components/responses/NoAutenticado"}
+        "403": {$ref: "#/components/responses/SinPermiso"}
   /api/me/clerk/:
     get:
       operationId: getMeClerk
@@ -6372,6 +6452,21 @@ components:
         pending:
           type: array
           items: {$ref: "#/components/schemas/MemberLegalDocument"}
+    BrandLogo:
+      type: object
+      additionalProperties: false
+      required: [has_logo, logo_url, updated_at]
+      properties:
+        has_logo: {type: boolean}
+        logo_url:
+          description: URL pública del logo; null si no hay logo o la cadena no tiene dominio ni slug con que resolverlo.
+          oneOf:
+            - {type: "null"}
+            - {type: string}
+        updated_at:
+          oneOf:
+            - {type: "null"}
+            - {type: string, format: date-time}
     PublicBrand:
       type: object
       additionalProperties: false
@@ -6380,7 +6475,7 @@ components:
         name: {type: string}
         slug: {type: string}
         logo_url:
-          description: Siempre null por ahora
+          description: URL absoluta del logo (`/api/public/brand/logo/`), o null si la cadena no subió uno o no tiene dominio ni slug.
           oneOf:
             - {type: "null"}
             - {type: string}
