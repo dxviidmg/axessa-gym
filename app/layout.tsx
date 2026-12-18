@@ -59,6 +59,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${oswald.variable} ${inter.variable} h-full antialiased`}
       suppressHydrationWarning
     >
+
+    
       <head>
         <script
           dangerouslySetInnerHTML={{
