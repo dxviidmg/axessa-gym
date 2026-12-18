@@ -1,0 +1,17 @@
+{
+  "name": "Sucursal 24 horas",
+  "phone": "3312345678",
+  "address": {
+    "street": "Av. Ejemplo",
+    "number": "120",
+    "neighborhood": "Centro",
+    "postal_code": "44100",
+    "city": "Guadalajara",
+    "state": "Jalisco"
+  },
+  "timezone": "America/Mexico_City",
+  "schedule": {
+    "open_24h": true,
+    "days": []
+  }
+}

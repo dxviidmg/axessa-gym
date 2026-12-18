@@ -1,0 +1,254 @@
+[
+  {
+    "id": 1,
+    "kind": "privacy",
+    "title": "Aviso de privacidad",
+    "required": true,
+    "current": {
+      "number": 2,
+      "published_at": "2026-11-18T16:00:00Z",
+      "published_by": "Owner de ejemplo",
+      "reason": "Se agrega el uso de fotografía para el control de acceso.",
+      "sections": [
+        {
+          "heading": "Responsable",
+          "body": "Texto de ejemplo de la sección «Responsable». El contenido real lo entrega el gimnasio."
+        },
+        {
+          "heading": "Datos que recabamos",
+          "body": "Texto de ejemplo de la sección «Datos que recabamos». El contenido real lo entrega el gimnasio."
+        },
+        {
+          "heading": "Finalidades",
+          "body": "Texto de ejemplo de la sección «Finalidades». El contenido real lo entrega el gimnasio."
+        },
+        {
+          "heading": "Derechos ARCO",
+          "body": "Texto de ejemplo de la sección «Derechos ARCO». El contenido real lo entrega el gimnasio."
+        }
+      ],
+      "revocation_business_days": null,
+      "price_change": null,
+      "acceptances_count": 140,
+      "format": "sections",
+      "file": null
+    },
+    "draft": null,
+    "history": [
+      {
+        "number": 2,
+        "published_at": "2026-11-18T16:00:00Z",
+        "published_by": "Owner de ejemplo",
+        "reason": "Se agrega el uso de fotografía para el control de acceso.",
+        "sections": [
+          {
+            "heading": "Responsable",
+            "body": "Texto de ejemplo de la sección «Responsable». El contenido real lo entrega el gimnasio."
+          },
+          {
+            "heading": "Datos que recabamos",
+            "body": "Texto de ejemplo de la sección «Datos que recabamos». El contenido real lo entrega el gimnasio."
+          },
+          {
+            "heading": "Finalidades",
+            "body": "Texto de ejemplo de la sección «Finalidades». El contenido real lo entrega el gimnasio."
+          },
+          {
+            "heading": "Derechos ARCO",
+            "body": "Texto de ejemplo de la sección «Derechos ARCO». El contenido real lo entrega el gimnasio."
+          }
+        ],
+        "revocation_business_days": null,
+        "price_change": null,
+        "acceptances_count": 140,
+        "format": "sections",
+        "file": null
+      },
+      {
+        "number": 1,
+        "published_at": "2026-06-01T15:00:00Z",
+        "published_by": "Owner de ejemplo",
+        "reason": "Primera publicación.",
+        "sections": [
+          {
+            "heading": "Responsable",
+            "body": "Texto de ejemplo de la sección «Responsable». El contenido real lo entrega el gimnasio."
+          },
+          {
+            "heading": "Datos que recabamos",
+            "body": "Texto de ejemplo de la sección «Datos que recabamos». El contenido real lo entrega el gimnasio."
+          },
+          {
+            "heading": "Finalidades",
+            "body": "Texto de ejemplo de la sección «Finalidades». El contenido real lo entrega el gimnasio."
+          }
+        ],
+        "revocation_business_days": null,
+        "price_change": null,
+        "acceptances_count": 380,
+        "format": "sections",
+        "file": null
+      }
+    ],
+    "reacceptance": {
+      "version_number": 2,
+      "users_total": 420,
+      "notified": 420,
+      "accepted_online": 118,
+      "signed_at_desk": 22,
+      "pending": 280
+    }
+  },
+  {
+    "id": 2,
+    "kind": "contract",
+    "title": "Contrato y anexo técnico",
+    "required": true,
+    "current": {
+      "number": 1,
+      "published_at": "2026-06-01T15:05:00Z",
+      "published_by": "Owner de ejemplo",
+      "reason": "Primera publicación.",
+      "sections": [
+        {
+          "heading": "Objeto",
+          "body": "Texto de ejemplo de la sección «Objeto». El contenido real lo entrega el gimnasio."
+        },
+        {
+          "heading": "Obligaciones del socio",
+          "body": "Texto de ejemplo de la sección «Obligaciones del socio». El contenido real lo entrega el gimnasio."
+        },
+        {
+          "heading": "Cancelación y revocación",
+          "body": "Texto de ejemplo de la sección «Cancelación y revocación». El contenido real lo entrega el gimnasio."
+        },
+        {
+          "heading": "Anexo técnico",
+          "body": "Texto de ejemplo de la sección «Anexo técnico». El contenido real lo entrega el gimnasio."
+        }
+      ],
+      "revocation_business_days": 10,
+      "price_change": null,
+      "acceptances_count": 412,
+      "format": "sections",
+      "file": null
+    },
+    "draft": {
+      "format": "sections",
+      "sections": [
+        {
+          "heading": "Objeto",
+          "body": "Texto de ejemplo de la sección «Objeto». El contenido real lo entrega el gimnasio."
+        },
+        {
+          "heading": "Obligaciones del socio",
+          "body": "Texto de ejemplo de la sección «Obligaciones del socio». El contenido real lo entrega el gimnasio."
+        },
+        {
+          "heading": "Cancelación y revocación",
+          "body": "Texto de ejemplo de la sección «Cancelación y revocación». El contenido real lo entrega el gimnasio."
+        },
+        {
+          "heading": "Anexo técnico",
+          "body": "Texto de ejemplo de la sección «Anexo técnico». El contenido real lo entrega el gimnasio."
+        }
+      ],
+      "revocation_business_days": 10,
+      "price_change": {
+        "plan_id": 1,
+        "plan_name": "Mensual (ejemplo)",
+        "change_id": 1,
+        "new_price": 90000,
+        "effective_date": "2027-01-01"
+      },
+      "updated_at": "2026-11-23T18:00:00Z",
+      "updated_by": "Owner de ejemplo",
+      "file": null,
+      "assisted": false
+    },
+    "history": [
+      {
+        "number": 1,
+        "published_at": "2026-06-01T15:05:00Z",
+        "published_by": "Owner de ejemplo",
+        "reason": "Primera publicación.",
+        "sections": [
+          {
+            "heading": "Objeto",
+            "body": "Texto de ejemplo de la sección «Objeto». El contenido real lo entrega el gimnasio."
+          },
+          {
+            "heading": "Obligaciones del socio",
+            "body": "Texto de ejemplo de la sección «Obligaciones del socio». El contenido real lo entrega el gimnasio."
+          },
+          {
+            "heading": "Cancelación y revocación",
+            "body": "Texto de ejemplo de la sección «Cancelación y revocación». El contenido real lo entrega el gimnasio."
+          },
+          {
+            "heading": "Anexo técnico",
+            "body": "Texto de ejemplo de la sección «Anexo técnico». El contenido real lo entrega el gimnasio."
+          }
+        ],
+        "revocation_business_days": 10,
+        "price_change": null,
+        "acceptances_count": 412,
+        "format": "sections",
+        "file": null
+      }
+    ],
+    "reacceptance": null
+  },
+  {
+    "id": 3,
+    "kind": "policy",
+    "title": "Reglamento interno",
+    "required": false,
+    "current": {
+      "number": 1,
+      "published_at": "2026-06-01T15:10:00Z",
+      "published_by": "Owner de ejemplo",
+      "reason": "Primera publicación.",
+      "sections": [],
+      "revocation_business_days": null,
+      "price_change": null,
+      "acceptances_count": 0,
+      "format": "pdf",
+      "file": {
+        "id": 11,
+        "name": "reglamento-interno.pdf",
+        "size_bytes": 182340,
+        "sha256": "2f22094ece6678e3637c97b0cb9f266068b186f2c92a2aca02405d6b77c484e8",
+        "pages": 4,
+        "text_searchable": true,
+        "uploaded_at": "2026-06-01T15:08:00Z",
+        "uploaded_by": "Owner de ejemplo"
+      }
+    },
+    "draft": null,
+    "history": [
+      {
+        "number": 1,
+        "published_at": "2026-06-01T15:10:00Z",
+        "published_by": "Owner de ejemplo",
+        "reason": "Primera publicación.",
+        "sections": [],
+        "revocation_business_days": null,
+        "price_change": null,
+        "acceptances_count": 0,
+        "format": "pdf",
+        "file": {
+          "id": 11,
+          "name": "reglamento-interno.pdf",
+          "size_bytes": 182340,
+          "sha256": "2f22094ece6678e3637c97b0cb9f266068b186f2c92a2aca02405d6b77c484e8",
+          "pages": 4,
+          "text_searchable": true,
+          "uploaded_at": "2026-06-01T15:08:00Z",
+          "uploaded_by": "Owner de ejemplo"
+        }
+      }
+    ],
+    "reacceptance": null
+  }
+]

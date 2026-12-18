@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAuth, useUser } from "@clerk/nextjs";
 
-const API = process.env.NEXT_PUBLIC_API_URL;
+import { API_BASE as API } from "@/lib/api-base";
 
 export default function GoogleData() {
   const { user, isLoaded } = useUser();

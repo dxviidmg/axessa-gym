@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Clock, XCircle } from "lucide-react";
 
-import { canCapture, canReject } from "@/lib/staff";
+import { canCapture, canReject, canViewIdDocuments } from "@/lib/staff";
 import ProtectedImage from "../../../protected-image";
 import {
   DOC_LABEL,
@@ -13,6 +13,7 @@ import {
   dateMx,
   useStaffApi,
 } from "../../../staff-api";
+import { directoryHref, useMemberBranch } from "../../branches";
 import { useStaff } from "../../shell";
 
 export default function MemberView({ id }: { id: number }) {
@@ -24,6 +25,7 @@ export default function MemberView({ id }: { id: number }) {
   const [reason, setReason] = useState("");
   const [rejectError, setRejectError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const gymId = useMemberBranch(member?.gym.id);
 
   useEffect(() => {
     api<StaffMember>(`staff/members/${id}/`)
@@ -60,7 +62,7 @@ export default function MemberView({ id }: { id: number }) {
         <p role="alert" className="notice">
           {error}
         </p>
-        <Link href="/admin/socios" className="quiet">
+        <Link href={directoryHref(gymId)} className="quiet">
           Volver a Socios
         </Link>
       </div>
@@ -69,11 +71,14 @@ export default function MemberView({ id }: { id: number }) {
 
   const verified = member.verification_status === "verified";
   const rejected = member.verification_status === "rejected";
+  const showIds = canViewIdDocuments(staff.role, verified);
+  const visibleDocs = member.documents.filter((d) => d.kind === "photo" || showIds);
+  const hiddenIds = member.documents.filter((d) => d.kind !== "photo" && !showIds);
 
   return (
     <div className="grid max-w-3xl gap-6">
-      <Link href="/admin/socios" className="quiet w-fit">
-        Volver a Socios
+      <Link href={directoryHref(gymId)} className="quiet w-fit">
+        Volver a Socios{member ? ` de ${member.gym.name}` : ""}
       </Link>
       <div>
         <p className="eyebrow mb-2">B-{member.member_id} · {member.gym.name}</p>
@@ -124,7 +129,7 @@ export default function MemberView({ id }: { id: number }) {
                       : "Iniciar validación"}
                 </Link>
                 {!rejected && canReject(staff.role) && !rejecting && (
-                  <button type="button" className="secondary" onClick={() => setRejecting(true)}>
+                  <button type="button" className="danger-outline" onClick={() => setRejecting(true)}>
                     Rechazar identidad
                   </button>
                 )}
@@ -161,7 +166,7 @@ export default function MemberView({ id }: { id: number }) {
                   auditoría.
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className="primary" disabled={pending} onClick={() => void reject()}>
+                  <button type="button" className="danger" disabled={pending} onClick={() => void reject()}>
                     {pending ? "Rechazando…" : "Confirmar rechazo"}
                   </button>
                   <button
@@ -200,17 +205,27 @@ export default function MemberView({ id }: { id: number }) {
           <p className="caption">Aún no hay documentos capturados.</p>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2">
-            {member.documents.map((d) => (
+            {visibleDocs.map((d) => (
               <li key={d.id} className="grid gap-2">
                 <p className="text-sm font-bold">{DOC_LABEL[d.kind]}</p>
                 <ProtectedImage
                   path={`staff/members/${member.member_id}/documents/${d.id}/file/`}
                   alt={DOC_LABEL[d.kind]}
+                  shape={d.kind === "photo" ? "portrait" : "card"}
                 />
                 <p className="text-xs text-neutral-400">{dateMx(d.created_at)}</p>
               </li>
             ))}
           </ul>
+        )}
+        {hiddenIds.length > 0 && (
+          <div className="grid gap-1">
+            <p className="text-sm font-bold">Identificación</p>
+            <p className="caption">
+              {hiddenIds.map((d) => DOC_LABEL[d.kind]).join(" y ")} capturada el {dateMx(hiddenIds[0].created_at)}. Las
+              imágenes solo las consultan gerencia y propiedad una vez validado el socio.
+            </p>
+          </div>
         )}
       </section>
     </div>

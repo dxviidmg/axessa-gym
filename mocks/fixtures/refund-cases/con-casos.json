@@ -1,0 +1,15 @@
+[
+  {
+    "id": 1,
+    "name": "Arrepentimiento 7 días",
+    "days": 7,
+    "day_type": "calendar",
+    "authorized_role": "manager",
+    "is_active": true,
+    "pct_enrollment": null,
+    "pct_monthly": 100,
+    "pct_one_time": 50,
+    "pct_maintenance": null,
+    "pct_loose": 0
+  }
+]

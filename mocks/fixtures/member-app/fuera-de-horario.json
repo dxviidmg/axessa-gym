@@ -1,0 +1,21 @@
+[
+  {
+    "member_id": 7001,
+    "gym": {
+      "id": 7,
+      "name": "Bellwort · Unión"
+    },
+    "kind": "member",
+    "status": "active",
+    "verification_status": "verified",
+    "subscription": {
+      "status": "active",
+      "plan": "Mensual"
+    },
+    "access": {
+      "allowed": false,
+      "reason": "outside_hours",
+      "message": "La sucursal abre de lunes a viernes de 6:00 a 23:00 y sábados y domingos de 8:00 a 14:00. Vuelve en ese horario."
+    }
+  }
+]

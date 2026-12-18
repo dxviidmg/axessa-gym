@@ -1,0 +1,11 @@
+{
+  "code": "IDENTIFIER_TAKEN",
+  "message": "Ya lo usa otra organización.",
+  "detail": {
+    "fields": {
+      "slug": [
+        "Ya está en uso."
+      ]
+    }
+  }
+}

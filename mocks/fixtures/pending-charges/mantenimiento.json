@@ -1,0 +1,13 @@
+{
+  "kind": "maintenance",
+  "lines": [
+    {
+      "label": "Mantenimiento anual",
+      "amount": "900.00"
+    }
+  ],
+  "total": "900.00",
+  "can_pay": true,
+  "reason": "Al pagar, tu acceso se activa de inmediato.",
+  "reconnection_deadline": null
+}

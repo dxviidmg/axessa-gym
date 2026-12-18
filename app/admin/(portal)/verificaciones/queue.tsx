@@ -20,12 +20,13 @@ const waiting = (iso: string | undefined, now: number) => {
   return hours < 24 ? `Espera ${hours} h` : `Espera ${Math.floor(hours / 24)} d`;
 };
 
-export default function Queue() {
+// `gymId`: la sucursal del contexto (/admin/s/{id}/…). Sin él se elige aquí (rutas anteriores).
+export default function Queue({ gymId: fixed }: { gymId?: number } = {}) {
   const { staff } = useStaff();
   const api = useStaffApi();
   const requested = Number(useSearchParams().get("gym"));
   const [gymId, setGymId] = useState(
-    staff.gyms.find((g) => g.id === requested)?.id ?? staff.gyms[0]?.id,
+    fixed ?? staff.gyms.find((g) => g.id === requested)?.id ?? staff.gyms[0]?.id,
   );
   const [members, setMembers] = useState<StaffMember[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +62,7 @@ export default function Queue() {
 
   return (
     <div className="grid max-w-3xl gap-5">
-      {staff.gyms.length > 1 && (
+      {!fixed && staff.gyms.length > 1 && (
         <div className="grid gap-2">
           <label htmlFor="gym" className="label">
             Gimnasio
@@ -99,22 +100,22 @@ export default function Queue() {
 
       <ul className="grid gap-2">
         {members?.map((m) => (
-          <li key={m.member_id} className="row">
+          <li key={m.member_id} className="row queue-row">
             <span className="min-w-0">
-              <span className="block truncate font-bold">{m.name || m.email}</span>
+              <span className="queue-name block font-bold">{m.name || m.email}</span>
               <span className="caption flex items-center gap-1.5">
                 <Clock size={14} aria-hidden />
                 {waiting(m.created_at, now)}
                 {m.documents.length > 0 && ` · ${m.documents.length} documento(s) capturado(s)`}
               </span>
             </span>
-            <span className="flex shrink-0 gap-2">
-              <Link href={`/admin/socios/${m.member_id}`} className="quiet">
-                Ficha
+            <span className="flex shrink-0 flex-wrap gap-2">
+              <Link href={`/admin/socios/${m.member_id}`} className="quiet" aria-label={`Ver ficha de ${m.name || m.email}`}>
+                Ver ficha
               </Link>
               {canCapture(staff.role) && (
-                <Link href={`/admin/socios/${m.member_id}/validar`} className="primary">
-                  Validar
+                <Link href={`/admin/socios/${m.member_id}/validar`} className="primary" aria-label={`Validar identidad de ${m.name || m.email}`}>
+                  Validar identidad
                 </Link>
               )}
             </span>

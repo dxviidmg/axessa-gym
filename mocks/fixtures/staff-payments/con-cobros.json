@@ -1,0 +1,88 @@
+{
+  "from": "2026-11-15",
+  "to": "2026-12-14",
+  "totals": {
+    "paid": {
+      "count": 2,
+      "amount": "1300.00"
+    },
+    "pending": {
+      "count": 1,
+      "amount": "650.00"
+    },
+    "failed": {
+      "count": 1,
+      "amount": "650.00"
+    }
+  },
+  "rows": [
+    {
+      "charge_id": 4013,
+      "member_id": 42,
+      "member": "Luis Pérez",
+      "concept": "monthly",
+      "amount": "650.00",
+      "status": "failed",
+      "due_date": "2026-12-01",
+      "paid_at": null,
+      "payment_reference": null,
+      "folio": null,
+      "receipt_url": null,
+      "card_funding": null,
+      "fee": null,
+      "net": null,
+      "payout": null
+    },
+    {
+      "charge_id": 4012,
+      "member_id": 31,
+      "member": "Ana Torres",
+      "concept": "monthly",
+      "amount": "650.00",
+      "status": "paid",
+      "due_date": "2026-12-01",
+      "paid_at": "2026-12-01T15:20:00Z",
+      "payment_reference": "pi_3Example0001",
+      "folio": "UNI-000123",
+      "receipt_url": "https://pay.stripe.example/receipts/r1",
+      "card_funding": "credit",
+      "fee": "26.10",
+      "net": "623.90",
+      "payout": "po_Example01"
+    },
+    {
+      "charge_id": 4001,
+      "member_id": 55,
+      "member": "María López",
+      "concept": "enrollment",
+      "amount": "650.00",
+      "status": "paid",
+      "due_date": "2026-11-20",
+      "paid_at": "2026-11-20T18:05:00Z",
+      "payment_reference": "pi_3Example0002",
+      "folio": "UNI-000118",
+      "receipt_url": null,
+      "card_funding": "debit",
+      "fee": null,
+      "net": null,
+      "payout": null
+    },
+    {
+      "charge_id": 4020,
+      "member_id": 60,
+      "member": "Carlos Ruiz",
+      "concept": "maintenance",
+      "amount": "650.00",
+      "status": "pending",
+      "due_date": "2026-12-10",
+      "paid_at": null,
+      "payment_reference": null,
+      "folio": null,
+      "receipt_url": null,
+      "card_funding": null,
+      "fee": null,
+      "net": null,
+      "payout": null
+    }
+  ]
+}

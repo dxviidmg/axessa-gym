@@ -1,0 +1,22 @@
+[
+  {
+    "id": 1,
+    "kind": "privacy",
+    "title": "Aviso de privacidad",
+    "required": true,
+    "current": null,
+    "draft": null,
+    "history": [],
+    "reacceptance": null
+  },
+  {
+    "id": 2,
+    "kind": "contract",
+    "title": "Contrato y anexo técnico",
+    "required": true,
+    "current": null,
+    "draft": null,
+    "history": [],
+    "reacceptance": null
+  }
+]

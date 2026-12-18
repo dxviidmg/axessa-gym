@@ -1,0 +1,69 @@
+[
+  {
+    "name": "Mensual (ejemplo)",
+    "price": 80000,
+    "access_limit": null,
+    "max_members": null,
+    "enrollment": {
+      "amount": 50000
+    },
+    "maintenance": {
+      "amount": 120000,
+      "interval_months": 12,
+      "offset_months": 6
+    },
+    "guests": {
+      "quantity": 2
+    },
+    "extra_day_price": null,
+    "billing": {
+      "kind": "recurring",
+      "recurring": {
+        "grace_days": 3,
+        "void_on_suspend": false,
+        "reconnection_enabled": true,
+        "reconnection_price": 0,
+        "reconnection_reference": "calendar_year",
+        "notice_days": 10,
+        "finish_cancel_at_desk": true,
+        "minimum_term": null
+      },
+      "one_time": null
+    },
+    "id": 1,
+    "gym_id": 1,
+    "status": "draft",
+    "enrolled_count": 0,
+    "scheduled_price_change": null
+  },
+  {
+    "name": "Anual prepagado (ejemplo)",
+    "price": 900000,
+    "access_limit": null,
+    "max_members": 50,
+    "enrollment": {
+      "amount": 0
+    },
+    "maintenance": {
+      "amount": 0,
+      "interval_months": 12,
+      "offset_months": 0
+    },
+    "guests": null,
+    "extra_day_price": null,
+    "billing": {
+      "kind": "one_time",
+      "recurring": null,
+      "one_time": {
+        "validity_value": 12,
+        "validity_unit": "months",
+        "allow_extra_days": false
+      }
+    },
+    "id": 2,
+    "gym_id": 1,
+    "status": "on_sale",
+    "enrolled_count": 0,
+    "scheduled_price_change": null
+  }
+]

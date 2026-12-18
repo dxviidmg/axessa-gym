@@ -1,0 +1,21 @@
+[
+  {
+    "member_id": 7001,
+    "gym": {
+      "id": 7,
+      "name": "Bellwort · Unión"
+    },
+    "kind": "member",
+    "status": "active",
+    "verification_status": "verified",
+    "subscription": {
+      "status": "active",
+      "plan": "Mensual con clases"
+    },
+    "access": {
+      "allowed": true,
+      "reason": "ok",
+      "message": "Tu membresía está al corriente."
+    }
+  }
+]

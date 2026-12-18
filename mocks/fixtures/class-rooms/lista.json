@@ -1,0 +1,18 @@
+[
+  {
+    "id": 1,
+    "name": "Salón funcional",
+    "capacity": 20,
+    "opens_at": "06:00",
+    "closes_at": "22:00",
+    "is_active": true
+  },
+  {
+    "id": 2,
+    "name": "Sala de ciclismo",
+    "capacity": 12,
+    "opens_at": "07:00",
+    "closes_at": "21:00",
+    "is_active": false
+  }
+]

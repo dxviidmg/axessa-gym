@@ -1,0 +1,21 @@
+[
+  {
+    "member_id": 7001,
+    "gym": {
+      "id": 7,
+      "name": "Bellwort · Unión"
+    },
+    "kind": "member",
+    "status": "active",
+    "verification_status": "pending",
+    "subscription": {
+      "status": "active",
+      "plan": "Mensual"
+    },
+    "access": {
+      "allowed": false,
+      "reason": "pending_validation",
+      "message": "Completa tu validación en mostrador para activar tu acceso."
+    }
+  }
+]

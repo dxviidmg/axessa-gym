@@ -1,4 +1,4 @@
-import { UserButton } from "@clerk/nextjs";
+import SessionButton from "./session-button";
 
 export default function DashboardLayout({
   children,
@@ -17,7 +17,7 @@ export default function DashboardLayout({
               Gimnasio
             </span>
           </div>
-          <UserButton />
+          <SessionButton />
         </header>
         <main className="flex-1 px-[clamp(20px,6vw,36px)] pb-[26px] pt-[34px]">
           {children}

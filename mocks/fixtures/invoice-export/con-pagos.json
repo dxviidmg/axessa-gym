@@ -1,0 +1,24 @@
+{
+  "month": "2026-12",
+  "rows": [
+    {
+      "folio": "UNI-000123",
+      "paid_at": "2026-12-01T09:20:00-06:00",
+      "member_id": 31,
+      "member": "Ana Torres",
+      "email": "ana.torres@correo.example",
+      "concept": "monthly",
+      "total": "650.00",
+      "base": "560.34",
+      "iva": "89.66",
+      "payment_method": "Crédito",
+      "reference": "pi_3Example0001"
+    }
+  ],
+  "totals": {
+    "count": 1,
+    "total": "650.00",
+    "base": "560.34",
+    "iva": "89.66"
+  }
+}

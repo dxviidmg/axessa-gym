@@ -1,0 +1,20 @@
+{
+  "id": 3,
+  "first_name": "Soporte",
+  "last_name": "Axessa",
+  "email": "soporte@axessa.example",
+  "user_type": "staff",
+  "staff": {
+    "role": "superadmin",
+    "gyms": [
+      {
+        "id": 7,
+        "name": "Bellwort · Unión"
+      },
+      {
+        "id": 8,
+        "name": "Bellwort · Zapopan"
+      }
+    ]
+  }
+}
