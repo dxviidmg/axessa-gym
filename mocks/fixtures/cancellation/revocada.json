@@ -1,0 +1,10 @@
+{
+  "member_id": 2,
+  "subscription_status": "revoked",
+  "cancel": null,
+  "revocation": null,
+  "refundable_charge_ids": [
+    3,
+    4
+  ]
+}

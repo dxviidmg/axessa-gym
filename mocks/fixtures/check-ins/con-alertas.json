@@ -1,0 +1,142 @@
+{
+  "from": "2026-12-14",
+  "to": "2026-12-14",
+  "summary": {
+    "allowed": 4,
+    "denied": 1,
+    "manual": 2,
+    "people": 1
+  },
+  "next_before": null,
+  "rows": [
+    {
+      "id": 42,
+      "scanned_at": "2026-12-15T02:45:11.933890Z",
+      "local_date": "2026-12-14",
+      "result": "denied",
+      "reason": "suspended",
+      "message": "Tu membresía está suspendida por falta de pago. Reactívala desde la app o en recepción.",
+      "credential_type": "qr",
+      "person": {
+        "member_id": 36,
+        "name": "Ana Ejemplo",
+        "kind": "member"
+      },
+      "area": null,
+      "device": {
+        "id": 38,
+        "name": "Puerta lateral"
+      },
+      "guest_pass_id": null,
+      "opened_by": null,
+      "manual_reason": null,
+      "rule_reason": null,
+      "alerts": []
+    },
+    {
+      "id": 41,
+      "scanned_at": "2026-12-15T02:45:11.918932Z",
+      "local_date": "2026-12-14",
+      "result": "allowed",
+      "reason": null,
+      "message": null,
+      "credential_type": "manual",
+      "person": {
+        "member_id": 36,
+        "name": "Ana Ejemplo",
+        "kind": "member"
+      },
+      "area": null,
+      "device": null,
+      "guest_pass_id": null,
+      "opened_by": {
+        "id": 39,
+        "name": "Luis Recepción"
+      },
+      "manual_reason": "El gerente autorizó la entrada",
+      "rule_reason": "suspended",
+      "alerts": [
+        "opened_against_rule"
+      ]
+    },
+    {
+      "id": 40,
+      "scanned_at": "2026-12-15T02:45:11.898005Z",
+      "local_date": "2026-12-14",
+      "result": "allowed",
+      "reason": null,
+      "message": null,
+      "credential_type": "manual",
+      "person": {
+        "member_id": 36,
+        "name": "Ana Ejemplo",
+        "kind": "member"
+      },
+      "area": null,
+      "device": null,
+      "guest_pass_id": null,
+      "opened_by": {
+        "id": 39,
+        "name": "Luis Recepción"
+      },
+      "manual_reason": "El lector no respondió — Torniquete sin conexión",
+      "rule_reason": "ok",
+      "alerts": []
+    },
+    {
+      "id": 39,
+      "scanned_at": "2026-12-15T02:45:11.875291Z",
+      "local_date": "2026-12-14",
+      "result": "allowed",
+      "reason": null,
+      "message": null,
+      "credential_type": "qr",
+      "person": {
+        "member_id": 36,
+        "name": "Ana Ejemplo",
+        "kind": "member"
+      },
+      "area": {
+        "id": 35,
+        "name": "Alberca"
+      },
+      "device": {
+        "id": 37,
+        "name": "Puerta alberca"
+      },
+      "guest_pass_id": null,
+      "opened_by": null,
+      "manual_reason": null,
+      "rule_reason": null,
+      "alerts": [
+        "two_points_within_minute"
+      ]
+    },
+    {
+      "id": 38,
+      "scanned_at": "2026-12-15T02:45:11.847511Z",
+      "local_date": "2026-12-14",
+      "result": "allowed",
+      "reason": null,
+      "message": null,
+      "credential_type": "qr",
+      "person": {
+        "member_id": 36,
+        "name": "Ana Ejemplo",
+        "kind": "member"
+      },
+      "area": null,
+      "device": {
+        "id": 36,
+        "name": "Torniquete principal"
+      },
+      "guest_pass_id": null,
+      "opened_by": null,
+      "manual_reason": null,
+      "rule_reason": null,
+      "alerts": [
+        "two_points_within_minute"
+      ]
+    }
+  ]
+}

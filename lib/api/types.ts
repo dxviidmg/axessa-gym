@@ -69,3 +69,19 @@ export type TeamAction = Schemas["TeamAction"];
 export type TeamInvitationPreview = Schemas["TeamInvitationPreview"];
 
 export type MemberPaymentStatus = Schemas["MemberPaymentStatus"];
+
+// Bitácora de accesos y entrada manual (D-63, RN-49); historial de cargos del socio (APP-302).
+export type CredentialType = Schemas["CredentialType"];
+export type CheckIn = Schemas["CheckIn"];
+export type CheckInLog = Schemas["CheckInLog"];
+export type ManualEntryInput = Schemas["ManualEntryInput"];
+export type ManualEntry = Schemas["ManualEntry"];
+export type MemberCharge = Schemas["MemberCharge"];
+export type MemberCharges = Schemas["MemberCharges"];
+export type MemberPersonalDataInput = Schemas["MemberPersonalDataInput"];
+// Datos generales y horario de la sucursal (BE-104).
+export type GymDetails = Schemas["GymDetails"];
+export type GymUpdate = Schemas["GymUpdate"];
+// Baja anticipada, revocación y reglas del contrato (anexo).
+export type CancellationStatus = Schemas["CancellationStatus"];
+export type ContractRules = Schemas["ContractRules"];

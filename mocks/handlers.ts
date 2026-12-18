@@ -5,6 +5,7 @@ import { classHandlers } from "./class-handlers";
 import { memberHandlers } from "./member-handlers";
 import { brandHandlers } from "./brand-handlers";
 import { partnerHandlers } from "./partner-handlers";
+import { gymDetailsHandlers } from "./gym-details-handlers";
 import { memberCounts } from "./world";
 import { delay, http, HttpResponse } from "msw";
 
@@ -110,6 +111,7 @@ export const handlers = [
   ...memberHandlers,
   ...brandHandlers,
   ...partnerHandlers,
+  ...gymDetailsHandlers,
   http.get("*/api/me/", async () => {
     await delay(LATENCY_MS);
     const { status, body } = currentMe();

@@ -72,6 +72,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/staff/gyms/{gym_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Datos generales y horario de la sucursal (BE-104)
+         * @description Owner, gerente y recepción de la sucursal, y el superadmin.
+         */
+        get: operations["getStaffGym"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Editar datos generales u horario de la sucursal
+         * @description Solo el owner (el gerente y el superadmin reciben 403). Cada campo es opcional; la
+         *     dirección y el horario se mandan completos. El horario reemplaza la semana: 24/7 es
+         *     `open_24h: true` con `days` vacío. La zona horaria no se cambia después de crear la
+         *     sucursal (400 por campo). Cada cambio queda en la auditoría (`gym.updated`).
+         */
+        patch: operations["updateStaffGym"];
+        trace?: never;
+    };
     "/api/staff/gyms/{gym_id}/setup/": {
         parameters: {
             query?: never;
@@ -156,7 +185,9 @@ export interface paths {
         /**
          * Políticas de cobro de la sucursal
          * @deprecated
-         * @description Catálogo de políticas con nombre (D-54). Cada plan usa una. Empieza vacío: sin
+         * @description **Obsoleto, no se implementa en el backend (D-56):** las reglas de cobro viven en cada plan
+         *     (`PlanBillingRules`) y el calendario en `billing-calendar/`. Retirar la pantalla del front.
+         *     Catálogo de políticas con nombre (D-54). Cada plan usa una. Empieza vacío: sin
          *     plantillas ni valores precargados (D-53). Owner edita; manager solo consulta.
          */
         get: operations["listBillingPolicies"];
@@ -573,6 +604,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/memberships/{memberId}/charges/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Historial de cargos y pagos del socio (APP-302)
+         * @description Solo el socio dueño de la membresía. Más reciente primero, 50 por página (`before` con
+         *     `next_before`). `status` incluye `requires_action` cuando el banco pidió verificar el último
+         *     intento (3D Secure). `folio`, `paid_at` y `receipt_url` son del pago que cubrió el cargo.
+         */
+        get: operations["listMemberCharges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/memberships/{memberId}/cancellation/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estado de la baja anticipada y de la revocación
+         * @description Solo el socio dueño de la membresía. `cancel` es null en un pago único (no se da de baja: termina con su vigencia).
+         *     `revocation` es null si la sucursal no ofrece revocación (`revocation_business_days` = 0).
+         *     `access_until` y `last_charge_date` dicen qué pasaría si la baja se pide hoy (o desde la fecha de
+         *     la solicitud ya registrada).
+         */
+        get: operations["getMyCancellation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/memberships/{memberId}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pedir la baja anticipada desde la app (APP-401)
+         * @description La fecha de la solicitud es la evidencia y cuenta para el aviso del plan (`notice_days`). Si el aviso
+         *     completo cabe antes del siguiente cargo, ese cargo ya no se genera; si no, se cobra un periodo más.
+         *     No se devuelve el tiempo no devengado. Con `finish_at_desk` queda `requested` hasta que el personal la
+         *     finalice; sin él, pasa a `scheduled` (`canceling`).
+         */
+        post: operations["requestMyCancellation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/memberships/{memberId}/reactivate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quitar la baja antes de que termine el acceso (APP-404)
+         * @description Retira una solicitud sin finalizar o regresa de `canceling` a `active` sin cobro (RN-33).
+         */
+        post: operations["reactivateMyMembership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/memberships/{memberId}/revoke/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revocar la membresía (APP-403)
+         * @description Dentro de los días hábiles de la sucursal desde la firma (lunes a viernes sin descansos obligatorios)
+         *     y sin ningún acceso. Anula los cargos sin pagar; `refundable_charge_ids` son los pagados, que el
+         *     personal devuelve con un caso de reembolso.
+         */
+        post: operations["revokeMyMembership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/memberships/{memberId}/pending-charges/": {
         parameters: {
             query?: never;
@@ -779,9 +920,13 @@ export interface paths {
         head?: never;
         /**
          * Confirmar o corregir los datos personales del socio en la primera visita (docs/19)
-         * @description Owner, gerente y recepción de la sucursal del socio. Se registra en la auditoría quién cambió
-         *     qué. Si cambia el correo, el servidor debe pedir al socio que confirme el nuevo antes de usarlo
-         *     para iniciar sesión. GET de este recurso ya existe en el backend.
+         * @description Owner, gerente y recepción de la sucursal del socio; el superadmin solo lee (403). Todos los
+         *     campos son obligatorios y no se aceptan otros. Cada cambio queda en la auditoría
+         *     (`member.personal_data_updated`, valor anterior y nuevo); si nada cambia, no se registra.
+         *     Correo: solo se corrige mientras el socio no haya iniciado sesión (alta asistida). Clerk lo
+         *     enlaza cuando el socio verifica ese correo, y esa verificación es la confirmación. Si ya inició
+         *     sesión, responde 409 `EMAIL_LINKED_TO_ACCOUNT`: lo cambia el socio desde su cuenta.
+         *     Correo de otra cuenta: 400 por campo.
          */
         patch: operations["updateMemberPersonalData"];
         trace?: never;
@@ -1164,6 +1309,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/staff/gyms/{gymId}/contract-rules/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reglas del contrato con el socio
+         * @description Revocación, inscripción al regresar y compensación de cierres (anexo del contrato). El aviso de la
+         *     baja, si se finaliza en mostrador y la reconexión viven en cada plan; la bonificación de un pase,
+         *     en `OneTimeRules.promo`. Las fallas de cobro para baja definitiva, en `definitive_after_failures`.
+         */
+        get: operations["getContractRules"];
+        /**
+         * Cambiar las reglas del contrato (solo owner)
+         * @description Aplican desde ahora a todas las membresías de la sucursal. Queda en auditoría.
+         */
+        put: operations["updateContractRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/staff/gyms/{gymId}/closures/": {
         parameters: {
             query?: never;
@@ -1264,10 +1435,34 @@ export interface paths {
         };
         /**
          * Socios en gracia o suspendidos por falta de pago
-         * @description Owner, gerente y recepción de la sucursal. Primero los suspendidos, luego por fin de gracia
-         *     y nombre. `owes` incluye el cargo de reconexión si está habilitado.
+         * @description Owner, gerente y recepción de la sucursal. Primero los candidatos a baja definitiva, luego los
+         *     suspendidos, luego por fin de gracia y nombre. `owes` incluye el cargo de reconexión si está habilitado.
+         *     Una suspensión sin reconexión no termina sola: sigue suspendida hasta que el personal la da de baja.
          */
         get: operations["getBillingRisk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gym_id}/billing/terminated/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Bajas definitivas por fallas de cobro
+         * @description Personal de la sucursal. Las más recientes primero (máximo 200). `owes` es el adeudo que quedó;
+         *     `failed_attempts`, `reason` y `by` salen de la auditoría de la baja.
+         */
+        get: operations["listTerminatedMembers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1365,6 +1560,61 @@ export interface paths {
         get: operations["listAudit"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gym_id}/check-ins/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Bitácora de accesos de la sucursal (D-63)
+         * @description Recepción, gerente y owner de la sucursal. Más reciente primero, 50 por página (`before`
+         *     pagina por id con `next_before`). `from` y `to` son fechas locales de la sucursal; por omisión,
+         *     hoy; máximo 93 días. `area_id` acepta un id o `main` (acceso principal). `q` busca por nombre o
+         *     correo. `summary` cuenta todo el rango (sin los demás filtros). Alertas por fila:
+         *     `two_points_within_minute` (RN-54, no bloquea) y `opened_against_rule` (entrada manual o remota
+         *     cuando la regla de acceso no la habría permitido).
+         */
+        get: operations["listCheckIns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gym_id}/manual-entries/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar una entrada manual (RN-49)
+         * @description El gateway no confirmó la apertura y el personal abrió a mano. Recepción, gerente y owner. Se
+         *     liga al socio o al pase del invitado (uno de los dos), con motivo obligatorio: texto, un motivo
+         *     del catálogo (`reason-codes` con `use: manual_entry`) o ambos. La puerta ya se abrió, así que la
+         *     regla de acceso no impide registrarla: `rule` dice lo que la regla habría respondido y la
+         *     bitácora lo marca con `opened_against_rule`. Por el acceso principal (sin `area_id`) cuenta
+         *     como uso: consume visita y el pase del invitado si estaba autorizado. Mandar `Idempotency-Key`:
+         *     repetirla responde 200 con el mismo registro.
+         */
+        post: operations["createManualEntry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1760,6 +2010,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/staff/members/{memberId}/cancellation/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estado de la baja anticipada y de la revocación
+         * @description Personal de la sucursal del socio y superadmin. `cancel` es null en un pago único (no se da de baja: termina con su vigencia).
+         *     `revocation` es null si la sucursal no ofrece revocación (`revocation_business_days` = 0).
+         *     `access_until` y `last_charge_date` dicen qué pasaría si la baja se pide hoy (o desde la fecha de
+         *     la solicitud ya registrada).
+         */
+        get: operations["getStaffMemberCancellation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar en mostrador la solicitud de baja
+         * @description Recepción, gerente y owner. Igual que la solicitud desde la app, con canal `desk`.
+         */
+        post: operations["requestStaffMemberCancellation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/cancel/finish/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finalizar en mostrador una baja solicitada (ADM-103)
+         * @description Solo con `finish_at_desk`. El calendario se calcula con la fecha de la solicitud, no con la de hoy.
+         */
+        post: operations["finishStaffMemberCancellation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/reactivate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quitar la baja desde mostrador
+         * @description Igual que desde la app.
+         */
+        post: operations["reactivateStaffMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/revoke/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar la revocación en mostrador (ADM-106)
+         * @description Igual que desde la app. Muestra antes `revocation.used_service` con el estado.
+         */
+        post: operations["revokeStaffMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/terminate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Baja definitiva por fallas de cobro, con motivo
+         * @description Solo owner y gerente, sobre un socio suspendido por falta de pago (anexo: 3 fallas de cargo
+         *     domiciliado). La membresía termina hoy; los adeudos se conservan y si regresa paga inscripción.
+         *     409 `NO_SUBSCRIPTION` si no está suspendido; 409 `NOT_PAYMENT_SUSPENSION` si la suspensión es administrativa.
+         */
+        post: operations["terminateStaffMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/staff/members/{memberId}/suspend/": {
         parameters: {
             query?: never;
@@ -2063,6 +2438,41 @@ export interface components {
             timezone: string;
             schedule: components["schemas"]["GymSchedule"];
         };
+        GymAddress: {
+            street: string;
+            /** @description Número exterior; acepta S/N. */
+            number: string;
+            neighborhood: string;
+            /** @description 5 dígitos; puede venir vacío en sucursales anteriores al alta con dirección. */
+            postal_code: string;
+            city: string;
+            state: string;
+        };
+        GymDetails: {
+            id: number;
+            name: string;
+            /** @description 10 dígitos; puede venir vacío en sucursales anteriores al alta con teléfono. */
+            phone: string;
+            address: components["schemas"]["GymAddress"];
+            /** @description Zona IANA. Solo lectura. */
+            timezone: string;
+            schedule: components["schemas"]["GymSchedule"];
+            /** @enum {string} */
+            setup_state: "draft" | "active";
+            organization: {
+                id: number;
+                name: string;
+            };
+        };
+        /** @description Todos opcionales. Dirección y horario van completos. */
+        GymUpdate: {
+            name?: string;
+            phone?: string;
+            address?: {
+                postal_code?: string;
+            } & components["schemas"]["GymAddress"];
+            schedule?: components["schemas"]["GymSchedule"];
+        };
         /**
          * @description Horario general de la sucursal. 24/7 es explícito (`open_24h: true` y `days` vacío);
          *     no se representa como 00:00–23:59. El horario por área se configura después (RN-72).
@@ -2137,6 +2547,23 @@ export interface components {
              *     el día del pago, sin máximo ni plazo límite. El precio por día lo define cada plan.
              */
             allow_extra_days: boolean;
+            /**
+             * @description Opcional (promo post-Day Pass). Quien compró este pase y se inscribe a otro plan dentro de
+             *     `window_days` desde la compra recibe un descuento, una vez por pase. Si el pase sigue vigente,
+             *     termina al inscribirse.
+             */
+            promo?: {
+                window_days: number;
+                /**
+                 * @description `enrollment`: a la inscripción. `first_month`: al primer periodo (o al pago único).
+                 * @enum {string}
+                 */
+                applies_to: "enrollment" | "first_month";
+                /** @enum {string} */
+                kind: "amount" | "percent";
+                /** @description Centavos si `kind` es `amount`; de 1 a 100 si es `percent`. */
+                value: number;
+            };
         };
         BillingPolicyInput: {
             name: string;
@@ -2493,6 +2920,17 @@ export interface components {
                 name: string;
                 monthly_price: string;
                 benefits: string[];
+                /**
+                 * @description Mensualidad o pago único.
+                 * @enum {string}
+                 */
+                billing_kind?: "recurring" | "one_time";
+                /** @description Inscripción del plan; null = no la incluye (APP-101). Usar en lugar de `enrollment_fee` del gym. */
+                enrollment_amount?: string | null;
+                /** @description Mantenimiento del plan; null = no lo incluye. */
+                maintenance_amount?: string | null;
+                /** @description false = el plan llegó a su cupo: «Sin lugares disponibles» (APP-103). */
+                available?: boolean;
             }[];
             membership: null | components["schemas"]["Membership"];
             /** @enum {string} */
@@ -2877,6 +3315,19 @@ export interface components {
             emergency: boolean;
             reason: string;
             cancelled: boolean;
+            /**
+             * @description null si el cierre no se compensa (de un área, cancelado, corto o la sucursal no compensa). Se aplica
+             *     una vez, al terminar el cierre (RN-74).
+             */
+            compensation: null | {
+                days: number;
+                /** @enum {string} */
+                mode: "discount" | "extend";
+                /** Format: date-time */
+                applied_at: string | null;
+                /** @description Membresías compensadas. */
+                subscriptions: number | null;
+            };
         };
         AccessClosureInput: {
             /** @description Área de la sucursal; null u omitido = toda la sucursal. */
@@ -2943,12 +3394,36 @@ export interface components {
             name: string;
             /** @enum {string} */
             status: "grace" | "suspended";
+            /** @description Intentos de cobro fallidos sobre los cargos que siguen sin pagarse (vuelve a 0 al pagar). */
+            failed_attempts: number;
+            /** Format: date-time */
+            last_failure_at: string | null;
+            /** @description Código de Stripe del último rechazo (p. ej. `card_declined`). */
+            last_failure_code: string | null;
+            /**
+             * @description Suspendido con al menos `ContractRules.definitive_after_failures` fallas. El personal decide la baja
+             *     definitiva con `POST /api/staff/members/{memberId}/terminate/`.
+             */
+            definitive_candidate: boolean;
             /** @description Fin de la gracia (solo `grace`) */
             grace_until: null | string;
             /** @description Último día para reconectarse (solo `suspended`, si hay ventana) */
             reconnection_deadline: null | string;
             /** @description Pesos con 2 decimales */
             owes: string;
+        };
+        TerminatedRow: {
+            member_id: number;
+            name: string;
+            plan: string;
+            /** Format: date */
+            ended_at: string;
+            /** @description Pesos con 2 decimales */
+            owes: string;
+            failed_attempts: number | null;
+            reason: string | null;
+            /** @description Quién hizo la baja. */
+            by: string | null;
         };
         StaffPaymentRow: {
             charge_id: number;
@@ -3231,6 +3706,15 @@ export interface components {
             };
             /** @description Nombre y apellido; cadena vacía si el usuario no los tiene. */
             name: string;
+            /** @description Como aparece en la identificación (docs/19). Puede ser cadena vacía. */
+            first_name?: string;
+            /** @description Puede ser cadena vacía. */
+            last_name?: string;
+            /**
+             * Format: date
+             * @description La confirma recepción en la primera visita.
+             */
+            birth_date?: string | null;
             email: string;
             /** @description Puede ser cadena vacía. */
             phone: string;
@@ -3246,6 +3730,110 @@ export interface components {
             documents: components["schemas"]["StaffMemberDocument"][];
             /** @description Lo que falta para validar. `identification` = INE por ambos lados o pasaporte. */
             missing_documents: ("photo" | "identification")[];
+        };
+        /**
+         * @description Origen del check-in (RN-51).
+         * @enum {string}
+         */
+        CredentialType: "qr" | "qr_invitado" | "mifare" | "remoto" | "manual";
+        /** @description Una fila de la bitácora de accesos. Sin otros campos (ver `CheckInLog`). */
+        CheckIn: {
+            id: number;
+            /** Format: date-time */
+            scanned_at: string;
+            /** Format: date */
+            local_date: string;
+            /** @enum {string} */
+            result: "allowed" | "denied";
+            /** @description Código del rechazo (docs/06 §11); null si entró. */
+            reason: string | null;
+            /** @description Texto del rechazo para mostrar. */
+            message: string | null;
+            credential_type: components["schemas"]["CredentialType"];
+            person: {
+                member_id: number;
+                name: string;
+                /** @description `member` (socio) o `visit` (invitado o visitante). */
+                kind: string;
+            };
+            /** @description null = acceso principal. */
+            area: null | {
+                id: number;
+                name: string;
+            };
+            /** @description Lector; null en una entrada manual o remota. */
+            device: null | {
+                id: number;
+                name: string;
+            };
+            guest_pass_id: number | null;
+            /** @description Quién abrió (entrada manual o remota). */
+            opened_by: null | {
+                id: number;
+                name: string;
+            };
+            manual_reason: string | null;
+            /** @description Lo que decía la regla al abrir a mano (`ok` si permitía). */
+            rule_reason: string | null;
+            alerts: ("two_points_within_minute" | "opened_against_rule")[];
+        };
+        CheckInLog: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            summary: {
+                allowed: number;
+                denied: number;
+                manual: number;
+                /** @description Personas distintas que entraron. */
+                people: number;
+            };
+            next_before: number | null;
+            rows: components["schemas"]["CheckIn"][];
+        };
+        /** @description `member_id` o `guest_pass_id` (uno de los dos). Al menos `reason` o `reason_code_id`. */
+        ManualEntryInput: {
+            member_id?: number;
+            guest_pass_id?: number;
+            reason?: string;
+            /** @description Motivo del catálogo con `use: manual_entry`. */
+            reason_code_id?: number;
+            /** @description Área interior; sin ella es el acceso principal. */
+            area_id?: number;
+        };
+        /** @description El check-in registrado (mismos campos que `CheckIn`) y lo que decía la regla de acceso. */
+        ManualEntry: components["schemas"]["CheckIn"] & {
+            rule: {
+                allowed: boolean;
+                reason: string;
+                message: string | null;
+            };
+        };
+        MemberCharge: {
+            id: number;
+            /** @enum {string} */
+            concept: "enrollment" | "monthly" | "upgrade" | "maintenance" | "reconnection" | "extension" | "pass" | "product";
+            /** @description Concepto en español. */
+            label: string;
+            amount: string;
+            /** @enum {string} */
+            status: "pending" | "paid" | "failed" | "canceled" | "refunded" | "requires_action";
+            /** Format: date */
+            due_date: string;
+            /** Format: date */
+            period_start: string | null;
+            attempts: number;
+            /** Format: date-time */
+            paid_at: string | null;
+            folio: string | null;
+            receipt_url: string | null;
+            refunded_amount: string | null;
+        };
+        MemberCharges: {
+            member_id: number;
+            next_before: number | null;
+            rows: components["schemas"]["MemberCharge"][];
         };
         /** @enum {string} */
         StaffMemberVerificationStatus: "pending" | "verified" | "rejected";
@@ -3325,8 +3913,78 @@ export interface components {
              * @description Estado de la suscripción tras la acción.
              * @enum {string}
              */
-            status: "rescinded" | "suspended" | "active" | "canceling" | "pending_card";
+            status: "rescinded" | "suspended" | "active" | "canceling" | "pending_card" | "revoked" | "ended";
             suspension_reason: string | null;
+        };
+        ContractRules: {
+            /** @description Días hábiles desde la firma para revocar sin uso (RN-62). 0 = sin revocación. */
+            revocation_business_days: number;
+            /**
+             * @description `calendar_year`: quien ya pagó una inscripción y terminó por baja, fin de vigencia o fin de plazo
+             *     no la vuelve a pagar si regresa el mismo año natural (1 de enero a 31 de diciembre).
+             * @enum {string}
+             */
+            enrollment_waiver: "none" | "calendar_year";
+            /** @description null = los cierres no se compensan. */
+            closure_compensation: null | {
+                /** @description Se compensan los cierres de toda la sucursal de más de estos días naturales continuos. */
+                after_days: number;
+                /**
+                 * @description Mensualidades: `discount` descuenta los días (días / 30) de la siguiente mensualidad;
+                 *     `extend` recorre la fecha del siguiente cargo. Los pagos únicos siempre alargan su vigencia.
+                 * @enum {string}
+                 */
+                mode: "discount" | "extend";
+            };
+            /**
+             * @description Intentos de cobro fallidos con los que un socio suspendido aparece como candidato a baja definitiva
+             *     en `getBillingRisk`. La baja la hace el personal. null = no se marca.
+             */
+            definitive_after_failures: number | null;
+        };
+        CancellationStatus: {
+            member_id: number;
+            /** @enum {string|null} */
+            subscription_status: "pending_card" | "active" | "canceling" | "suspended" | "revoked" | null;
+            cancel: null | {
+                /**
+                 * @description `requested`: espera a mostrador. `scheduled`: en baja (`canceling`).
+                 * @enum {string}
+                 */
+                state: "none" | "requested" | "scheduled";
+                notice_days: number;
+                finish_at_desk: boolean;
+                /** Format: date-time */
+                requested_at: string | null;
+                /** @enum {string|null} */
+                channel: "app" | "desk" | null;
+                /**
+                 * Format: date
+                 * @description Último día con acceso.
+                 */
+                access_until: string;
+                /**
+                 * Format: date
+                 * @description Cargo que todavía se cobra (aviso incompleto); null si ya no hay más cargos.
+                 */
+                last_charge_date: string | null;
+                /** @description Adeudo en pesos; con adeudo no se finaliza la baja. */
+                debt: string;
+                /** Format: date */
+                minimum_term_until: string | null;
+                can_request: boolean;
+                can_reactivate: boolean;
+            };
+            revocation: null | {
+                /** Format: date */
+                deadline: string;
+                /** @description Tiene al menos un acceso permitido desde la firma. */
+                used_service: boolean;
+                available: boolean;
+                business_days: number;
+            };
+            /** @description Solo al revocar. Cargos pagados que se pueden devolver con un caso de reembolso. */
+            refundable_charge_ids?: number[];
         };
         StaffMemberDocumentUpload: {
             kind: components["schemas"]["StaffMemberDocumentKind"];
@@ -3554,6 +4212,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Repetición con la misma `Idempotency-Key` (devuelve la sucursal ya creada) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffGym"];
+                };
+            };
             /** @description Sucursal creada en borrador */
             201: {
                 headers: {
@@ -3582,6 +4249,68 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getStaffGym: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Datos de la sucursal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GymDetails"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    updateStaffGym: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GymUpdate"];
+            };
+        };
+        responses: {
+            /** @description Sucursal actualizada (mismo formato que GET) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GymDetails"];
+                };
+            };
+            /** @description Errores por campo (`VALIDATION_ERROR`), con rutas como `address.postal_code` o `schedule.days.0.closes` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
         };
     };
     getGymSetup: {
@@ -3852,8 +4581,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Respuesta */
-            200: {
+            /** @description Plan creado */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4633,6 +5362,155 @@ export interface operations {
             401: components["responses"]["NoAutenticado"];
         };
     };
+    listMemberCharges: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cargos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberCharges"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    getMyCancellation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationStatus"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    requestMyCancellation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado actualizado de la baja y la revocación */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationStatus"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Sin membresía activa (`NO_SUBSCRIPTION`), pago único (`NOT_RECURRING`), ya solicitada (`CANCEL_ALREADY_REQUESTED`), adeudo (`CANCEL_HAS_DEBT`, `detail.debt`) o plazo forzoso vigente (`MINIMUM_TERM_ACTIVE`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reactivateMyMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado actualizado de la baja y la revocación */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationStatus"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Sin baja pendiente (`NOTHING_TO_REACTIVATE`) o el acceso ya terminó (`CANCEL_FINISHED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    revokeMyMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado actualizado de la baja y la revocación */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationStatus"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Sin membresía (`NO_SUBSCRIPTION`), la sucursal no la ofrece (`REVOCATION_NOT_OFFERED`), plazo vencido (`REVOCATION_EXPIRED`) o ya usó el servicio (`SERVICE_ALREADY_USED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getPendingCharges: {
         parameters: {
             query?: never;
@@ -5098,7 +5976,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
             };
             /** @description Errores por campo (`VALIDATION_ERROR`) */
             400: {
@@ -5109,7 +5989,18 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            401: components["responses"]["NoAutenticado"];
             403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description `EMAIL_LINKED_TO_ACCOUNT`: el socio ya inició sesión con su correo */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getBrand: {
@@ -6081,6 +6972,67 @@ export interface operations {
             404: components["responses"]["NoEncontrado"];
         };
     };
+    getContractRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reglas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRules"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    updateContractRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractRules"];
+            };
+        };
+        responses: {
+            /** @description Reglas guardadas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRules"];
+                };
+            };
+            /** @description Datos inválidos (`VALIDATION_ERROR`, `detail.fields`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
     listAccessClosures: {
         parameters: {
             query?: never;
@@ -6311,6 +7263,31 @@ export interface operations {
             404: components["responses"]["NoEncontrado"];
         };
     };
+    listTerminatedMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bajas definitivas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminatedRow"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
     listStaffPayments: {
         parameters: {
             query?: {
@@ -6447,6 +7424,108 @@ export interface operations {
             };
             401: components["responses"]["NoAutenticado"];
             403: components["responses"]["SinPermiso"];
+        };
+    };
+    listCheckIns: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                result?: "allowed" | "denied";
+                credential_type?: components["schemas"]["CredentialType"];
+                /** @description Id del área o `main`. */
+                area_id?: string;
+                member_id?: number;
+                q?: string;
+                before?: number;
+            };
+            header?: never;
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de la bitácora */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInLog"];
+                };
+            };
+            /** @description Fechas o filtros no válidos (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    createManualEntry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                gym_id: components["parameters"]["GymId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualEntryInput"];
+            };
+        };
+        responses: {
+            /** @description Repetición con la misma `Idempotency-Key` (mismo registro) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualEntry"];
+                };
+            };
+            /** @description Entrada registrada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualEntry"];
+                };
+            };
+            /** @description Falta el motivo, socio y pase a la vez o área ajena (`VALIDATION_ERROR`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description `GYM_NOT_ACTIVE` (sucursal en preparación) o `GUEST_NOT_REGISTERED` (el invitado aún no se registra) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listChargeConcepts: {
@@ -7228,6 +8307,208 @@ export interface operations {
             403: components["responses"]["SinPermiso"];
             404: components["responses"]["NoEncontrado"];
             /** @description Sin membresía vigente (`NO_SUBSCRIPTION`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getStaffMemberCancellation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationStatus"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    requestStaffMemberCancellation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado actualizado de la baja y la revocación */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationStatus"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Mismos códigos que la solicitud desde la app */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    finishStaffMemberCancellation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado actualizado de la baja y la revocación */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationStatus"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Sin solicitud (`NO_CANCEL_REQUEST`), adeudo (`CANCEL_HAS_DEBT`) o plazo forzoso (`MINIMUM_TERM_ACTIVE`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reactivateStaffMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado actualizado de la baja y la revocación */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationStatus"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description `NOTHING_TO_REACTIVATE` o `CANCEL_FINISHED` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    revokeStaffMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado actualizado de la baja y la revocación */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationStatus"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description `NO_SUBSCRIPTION`, `REVOCATION_NOT_OFFERED`, `REVOCATION_EXPIRED` o `SERVICE_ALREADY_USED` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    terminateStaffMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffMemberLifecycleInput"];
+            };
+        };
+        responses: {
+            /** @description Baja definitiva hecha */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberLifecycleResult"];
+                };
+            };
+            /** @description Motivo inválido (`VALIDATION_ERROR`, `detail.fields.reason`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description No está suspendido por falta de pago (`NO_SUBSCRIPTION`, `NOT_PAYMENT_SUSPENSION`) */
             409: {
                 headers: {
                     [name: string]: unknown;

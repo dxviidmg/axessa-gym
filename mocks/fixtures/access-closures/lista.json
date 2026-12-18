@@ -7,7 +7,8 @@
     "end": "2026-12-26T00:00",
     "emergency": false,
     "reason": "Mantenimiento de piso",
-    "cancelled": false
+    "cancelled": false,
+    "compensation": null
   },
   {
     "id": 2,
@@ -17,6 +18,7 @@
     "end": "2026-12-26T00:00",
     "emergency": true,
     "reason": "Corte de energía",
-    "cancelled": true
+    "cancelled": true,
+    "compensation": null
   }
 ]

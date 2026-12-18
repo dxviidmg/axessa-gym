@@ -5,7 +5,11 @@
     "status": "suspended",
     "grace_until": null,
     "reconnection_deadline": "2026-12-28",
-    "owes": "1150.00"
+    "owes": "1150.00",
+    "failed_attempts": 3,
+    "last_failure_at": "2026-12-05T15:02:11Z",
+    "last_failure_code": "card_declined",
+    "definitive_candidate": true
   },
   {
     "member_id": 42,
@@ -13,6 +17,10 @@
     "status": "grace",
     "grace_until": "2026-12-18",
     "reconnection_deadline": null,
-    "owes": "650.00"
+    "owes": "650.00",
+    "failed_attempts": 1,
+    "last_failure_at": "2026-12-01T15:00:40Z",
+    "last_failure_code": "insufficient_funds",
+    "definitive_candidate": false
   }
 ]

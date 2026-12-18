@@ -29,7 +29,7 @@ export function saveCreatedGym(name: string): StaffGym {
 
 // Borra todo lo creado en la simulación (sucursales, políticas…): llaves "mock:" de datos,
 // sin tocar los escenarios elegidos en el panel.
-const DATA_PREFIXES = ["mock:team:", PREFIX, "mock:policies:", "mock:plans:", "mock:guests:", "mock:calendar:", "mock:legal:", "mock:class-settings:", "mock:members:", "mock:brand:", "mock:partner:"];
+const DATA_PREFIXES = ["mock:team:", PREFIX, "mock:policies:", "mock:plans:", "mock:guests:", "mock:calendar:", "mock:legal:", "mock:class-settings:", "mock:members:", "mock:brand:", "mock:partner:", "mock:gym-details:"];
 
 export function resetMockData() {
   try {

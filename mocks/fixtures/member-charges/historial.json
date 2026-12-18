@@ -1,0 +1,48 @@
+{
+  "member_id": 36,
+  "next_before": null,
+  "rows": [
+    {
+      "id": 7,
+      "concept": "monthly",
+      "label": "Mensualidad",
+      "amount": "650.00",
+      "status": "requires_action",
+      "due_date": "2026-12-15",
+      "period_start": "2026-12-15",
+      "attempts": 1,
+      "paid_at": null,
+      "folio": null,
+      "receipt_url": null,
+      "refunded_amount": null
+    },
+    {
+      "id": 5,
+      "concept": "monthly",
+      "label": "Mensualidad",
+      "amount": "650.00",
+      "status": "pending",
+      "due_date": "2026-12-14",
+      "period_start": "2026-12-14",
+      "attempts": 0,
+      "paid_at": null,
+      "folio": null,
+      "receipt_url": null,
+      "refunded_amount": null
+    },
+    {
+      "id": 6,
+      "concept": "monthly",
+      "label": "Mensualidad",
+      "amount": "650.00",
+      "status": "paid",
+      "due_date": "2026-11-15",
+      "period_start": "2026-11-15",
+      "attempts": 0,
+      "paid_at": "2026-11-15T02:45:11.997510Z",
+      "folio": "UNION-000041",
+      "receipt_url": "https://pay.stripe.com/receipts/fx1",
+      "refunded_amount": null
+    }
+  ]
+}

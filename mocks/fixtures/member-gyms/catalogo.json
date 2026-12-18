@@ -15,7 +15,11 @@
           "Acceso a pesas y cardio",
           "Horario completo de la sucursal",
           "Hasta 1 invitado al mes"
-        ]
+        ],
+        "billing_kind": "recurring",
+        "enrollment_amount": "500.00",
+        "maintenance_amount": "900.00",
+        "available": true
       },
       {
         "id": 72,
@@ -25,7 +29,11 @@
           "Todo lo del plan Mensual",
           "Clases grupales con reserva",
           "Hasta 2 invitados al mes"
-        ]
+        ],
+        "billing_kind": "recurring",
+        "enrollment_amount": "500.00",
+        "maintenance_amount": "900.00",
+        "available": true
       },
       {
         "id": 73,
@@ -35,7 +43,11 @@
           "Acceso a pesas y cardio",
           "Lunes a viernes de 6:00 a 16:00",
           "Credencial de estudiante vigente"
-        ]
+        ],
+        "billing_kind": "recurring",
+        "enrollment_amount": "500.00",
+        "maintenance_amount": "900.00",
+        "available": false
       }
     ]
   },

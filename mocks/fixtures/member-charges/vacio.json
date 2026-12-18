@@ -1,0 +1,20 @@
+{
+  "member_id": 37,
+  "next_before": null,
+  "rows": [
+    {
+      "id": 8,
+      "concept": "monthly",
+      "label": "Mensualidad",
+      "amount": "650.00",
+      "status": "pending",
+      "due_date": "2026-12-14",
+      "period_start": "2026-12-14",
+      "attempts": 0,
+      "paid_at": null,
+      "folio": null,
+      "receipt_url": null,
+      "refunded_amount": null
+    }
+  ]
+}

@@ -36,7 +36,7 @@ export default function LegalDocuments({ gymId, canEdit, canAssist = false }: { 
   const [plans, setPlans] = useState<Plan[]>([]);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [editing, setEditing] = useState<{ id: number; priceChange?: string; assist?: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ id: number; priceChange?: string; assist?: boolean; review?: boolean } | null>(null);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -91,6 +91,7 @@ export default function LegalDocuments({ gymId, canEdit, canAssist = false }: { 
           plans={plans}
           initialPriceChange={editing.priceChange}
           assist={editing.assist}
+          startAt={editing.review ? "publish" : "prepare"}
           onChange={upsert}
           onCancel={() => setEditing(null)}
           onSaved={(doc, text) => { upsert(doc); setMessage(text); }}
@@ -131,7 +132,7 @@ export default function LegalDocuments({ gymId, canEdit, canAssist = false }: { 
             <section className="grid gap-4" aria-labelledby="required-title">
               <h2 id="required-title" className="eyebrow">Obligatorios</h2>
               {required.map((doc) => (
-                <DocumentCard key={doc.id} gymId={gymId} doc={doc} canEdit={canEdit} canAssist={canAssist} onEdit={(assist) => { setMessage(""); setEditing({ id: doc.id, assist }); }} />
+                <DocumentCard key={doc.id} gymId={gymId} doc={doc} canEdit={canEdit} canAssist={canAssist} onEdit={(assist, review) => { setMessage(""); setEditing({ id: doc.id, assist, review }); }} />
               ))}
             </section>
 
@@ -142,7 +143,7 @@ export default function LegalDocuments({ gymId, canEdit, canAssist = false }: { 
               </div>
               {policies.length === 0 && <p className="muted">Aún no agregas políticas. Son opcionales; puedes subir cada una en PDF.</p>}
               {policies.map((doc) => (
-                <DocumentCard key={doc.id} gymId={gymId} doc={doc} canEdit={canEdit} canAssist={canAssist} onEdit={(assist) => { setMessage(""); setEditing({ id: doc.id, assist }); }} />
+                <DocumentCard key={doc.id} gymId={gymId} doc={doc} canEdit={canEdit} canAssist={canAssist} onEdit={(assist, review) => { setMessage(""); setEditing({ id: doc.id, assist, review }); }} />
               ))}
               {(canEdit || canAssist) && (
                 <AddPolicy
@@ -165,10 +166,15 @@ export default function LegalDocuments({ gymId, canEdit, canAssist = false }: { 
   );
 }
 
-function DocumentCard({ gymId, doc, canEdit, canAssist, onEdit }: { gymId: number; doc: LegalDocument; canEdit: boolean; canAssist: boolean; onEdit: (assist: boolean) => void }) {
+// Un borrador listo (con su PDF o su texto completo) se publica directo desde la revisión.
+const draftReady = (doc: LegalDocument) =>
+  Boolean(doc.draft) && Object.keys(draftErrors(draftForm(doc), doc.kind, Boolean(doc.draft?.file))).length === 0;
+
+function DocumentCard({ gymId, doc, canEdit, canAssist, onEdit }: { gymId: number; doc: LegalDocument; canEdit: boolean; canAssist: boolean; onEdit: (assist: boolean, review?: boolean) => void }) {
   const [history, setHistory] = useState(false);
   const [showPdf, setShowPdf] = useState(false);
   const r = doc.reacceptance;
+  const ready = draftReady(doc);
   return (
     <article className="panel grid gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -176,7 +182,9 @@ function DocumentCard({ gymId, doc, canEdit, canAssist, onEdit }: { gymId: numbe
           <h3 className="text-xl font-bold">{doc.title}</h3>
           <p className="caption mt-1">{KIND_INFO[doc.kind].accepted}</p>
         </div>
-        <span className={`badge ${doc.current ? "status-success" : "status-neutral"}`}>{doc.current ? `Vigente · versión ${doc.current.number}` : "Sin publicar"}</span>
+        <span className={`badge ${doc.current ? "status-success" : doc.draft ? "status-warning" : "status-neutral"}`}>
+          {doc.current ? `Vigente · versión ${doc.current.number}` : doc.draft ? "Subido, falta publicar" : "Sin publicar"}
+        </span>
       </div>
 
       {doc.current ? (
@@ -207,8 +215,13 @@ function DocumentCard({ gymId, doc, canEdit, canAssist, onEdit }: { gymId: numbe
 
       {doc.draft && (
         <div className="notice grid gap-1">
+          <p className="font-semibold">
+            {doc.current
+              ? `Hay una versión nueva en borrador. Tus socios siguen viendo la versión ${doc.current.number} hasta que la publiques.`
+              : "Tus socios todavía no lo ven: falta publicarlo."}
+          </p>
           <p>
-            Borrador en preparación{doc.draft.file ? ` (PDF: ${doc.draft.file.name})` : ""} · guardado el {formatDateTime(doc.draft.updated_at)} por {doc.draft.updated_by}
+            Borrador{doc.draft.file ? ` (PDF: ${doc.draft.file.name})` : ""} · guardado el {formatDateTime(doc.draft.updated_at)} por {doc.draft.updated_by}
             {doc.draft.price_change && ` · acompaña el cambio de ${doc.draft.price_change.plan_name} a ${money(doc.draft.price_change.new_price)}`}
           </p>
           {doc.draft.assisted && <p className="font-semibold">Lo subió Axessa para ayudarte: revisa que el archivo corresponda antes de publicarlo.</p>}
@@ -216,10 +229,16 @@ function DocumentCard({ gymId, doc, canEdit, canAssist, onEdit }: { gymId: numbe
       )}
 
       <div className="flex flex-wrap gap-2">
-        {canEdit && (
-          <button className={doc.current && !doc.draft ? "secondary" : "primary"} onClick={() => onEdit(false)}>
+        {canEdit && ready && (
+          <button className="primary" onClick={() => onEdit(false, true)}>
             <FilePlus2 size={16} aria-hidden />
-            {doc.draft?.assisted ? "Revisar y publicar" : doc.draft ? "Continuar borrador" : doc.current ? "Preparar nueva versión" : "Preparar documento"}
+            Revisar y publicar
+          </button>
+        )}
+        {canEdit && (
+          <button className={ready || (doc.current && !doc.draft) ? "secondary" : "primary"} onClick={() => onEdit(false)}>
+            {!ready && <FilePlus2 size={16} aria-hidden />}
+            {doc.draft ? (ready ? "Editar borrador" : "Continuar borrador") : doc.current ? "Preparar nueva versión" : "Preparar documento"}
           </button>
         )}
         {canAssist && !canEdit && (
@@ -401,11 +420,10 @@ function AddPolicy({ gymId, assist, onAdded }: { gymId: number; assist: boolean;
   );
 }
 
-type Stage = "prepare" | "preview" | "publish";
+type Stage = "prepare" | "publish";
 const STAGES: { id: Stage; title: string }[] = [
-  { id: "prepare", title: "Preparar" },
-  { id: "preview", title: "Vista previa" },
-  { id: "publish", title: "Publicar" },
+  { id: "prepare", title: "Documento" },
+  { id: "publish", title: "Revisar y publicar" },
 ];
 
 function DraftEditor({
@@ -414,6 +432,7 @@ function DraftEditor({
   plans,
   initialPriceChange,
   assist = false,
+  startAt = "prepare",
   onChange,
   onCancel,
   onSaved,
@@ -425,6 +444,7 @@ function DraftEditor({
   plans: Plan[];
   initialPriceChange?: string;
   assist?: boolean;
+  startAt?: Stage;
   onChange: (doc: LegalDocument) => void;
   onCancel: () => void;
   onSaved: (doc: LegalDocument, message: string) => void;
@@ -437,8 +457,10 @@ function DraftEditor({
   const [uploading, setUploading] = useState(false);
   const hasFile = Boolean(doc.draft?.file);
   const pdf = form.format === "pdf";
-  const [stage, setStage] = useState<Stage>("prepare");
-  const [reason, setReason] = useState("");
+  const [stage, setStage] = useState<Stage>(startAt);
+  const [showDoc, setShowDoc] = useState(false);
+  // La primera publicación lleva un motivo sugerido; las siguientes piden escribir qué cambió.
+  const [reason, setReason] = useState(doc.current ? "" : "Primera versión");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -605,7 +627,7 @@ function DraftEditor({
       <div>
         <p className="eyebrow mb-2">{doc.title} · versión {next}</p>
         <h2 id="draft-title" ref={heading} tabIndex={-1} className="text-2xl">
-          {stage === "prepare" ? (doc.draft ? "Continuar borrador" : "Preparar documento") : stage === "preview" ? "Vista previa" : "Publicar"}
+          {stage === "prepare" ? (doc.draft ? "Editar borrador" : "Preparar documento") : "Revisar y publicar"}
         </h2>
         <ol className="mt-4 flex flex-wrap gap-2" aria-label="Pasos">
           {STAGES.map((s, i) => (
@@ -693,31 +715,67 @@ function DraftEditor({
         </div>
       )}
 
-      {stage === "preview" && (
-        <div className="grid gap-4">
-          <p className="muted">Así lo verá el socio {doc.kind === "privacy" ? "antes de capturar su identificación" : doc.kind === "contract" ? "en el checkout" : "en la app"}.</p>
-          {pdf && doc.draft?.file ? (
-            <>
-              <PdfViewer path={fileUrl(gymId, doc.id, doc.draft.file.id)} file={doc.draft.file} />
-              {isContract && <DocumentText sections={[]} revocation={Number(form.revocation)} planConditions />}
-            </>
-          ) : (
-            <DocumentText title={doc.title} sections={form.sections} revocation={isContract ? Number(form.revocation) : null} planConditions={isContract} />
-          )}
-        </div>
-      )}
-
       {stage === "publish" && (
-        <form id="publish-form" className="grid gap-5" onSubmit={publish} noValidate>
-          <p className="notice">{KIND_INFO[doc.kind].impact}</p>
-          {doc.kind === "privacy" && doc.current && (
-            <p className="caption">Si un usuario firma en recepción, firma él mismo; el staff solo registra la evidencia. El plazo para volver a aceptar y qué pasa si no lo hace están por definir.</p>
-          )}
-          {isContract && linked && (
-            <p className="caption">
-              Este contrato acompaña el cambio de {linked.plan.name} a {money(linked.change.new_price)} desde el {formatDate(linked.change.effective_date)}.
-            </p>
-          )}
+        <form id="publish-form" className="grid gap-6" onSubmit={publish} noValidate>
+          <p className="muted">
+            Revisa el resumen y publica. Hasta que lo publiques, tus socios no lo ven
+            {doc.current ? ` y siguen con la versión ${doc.current.number}` : ""}.
+          </p>
+
+          <section className="card grid gap-3" aria-labelledby="summary-title">
+            <h3 id="summary-title" className="font-semibold">Qué vas a publicar</h3>
+            <dl className="grid gap-2 text-sm">
+              <div>
+                <dt className="label inline">Documento: </dt>
+                <dd className="inline">
+                  {pdf && doc.draft?.file
+                    ? `PDF «${doc.draft.file.name}» · ${formatBytes(doc.draft.file.size_bytes)}`
+                    : `Texto con ${form.sections.length} ${form.sections.length === 1 ? "sección" : "secciones"}`}
+                </dd>
+              </div>
+              <div><dt className="label inline">Versión: </dt><dd className="inline">{next}{doc.current ? ` (sustituye a la ${doc.current.number})` : " (primera)"}</dd></div>
+              {isContract && (
+                <div><dt className="label inline">Revocación: </dt><dd className="inline">{form.revocation} días hábiles desde la firma, sin haber usado el servicio</dd></div>
+              )}
+              {isContract && linked && (
+                <div>
+                  <dt className="label inline">Cambio de precio: </dt>
+                  <dd className="inline">{linked.plan.name} a {money(linked.change.new_price)} desde el {formatDate(linked.change.effective_date)}</dd>
+                </div>
+              )}
+            </dl>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="secondary w-fit" aria-expanded={showDoc} onClick={() => setShowDoc((v) => !v)}>
+                <FileText size={16} aria-hidden />
+                {showDoc ? "Ocultar documento" : "Ver cómo lo verá el socio"}
+              </button>
+              <button type="button" className="quiet w-fit" onClick={() => setStage("prepare")}>Cambiar algo</button>
+            </div>
+            {showDoc && (
+              <div className="grid gap-3">
+                <p className="caption">
+                  Así lo verá el socio {doc.kind === "privacy" ? "antes de capturar su identificación" : doc.kind === "contract" ? "al contratar y pagar" : "en la app"}.
+                </p>
+                {pdf && doc.draft?.file ? (
+                  <>
+                    <PdfViewer path={fileUrl(gymId, doc.id, doc.draft.file.id)} file={doc.draft.file} />
+                    {isContract && <DocumentText sections={[]} revocation={Number(form.revocation)} planConditions />}
+                  </>
+                ) : (
+                  <DocumentText title={doc.title} sections={form.sections} revocation={isContract ? Number(form.revocation) : null} planConditions={isContract} />
+                )}
+              </div>
+            )}
+          </section>
+
+          <section className="grid gap-2" aria-labelledby="impact-title">
+            <h3 id="impact-title" className="font-semibold">Qué pasa al publicar</h3>
+            <p className="notice">{KIND_INFO[doc.kind].impact}</p>
+            {doc.kind === "privacy" && doc.current && (
+              <p className="caption">Si un usuario firma en recepción, firma él mismo; el staff solo registra la evidencia. El plazo para volver a aceptar y qué pasa si no lo hace están por definir.</p>
+            )}
+          </section>
+
           {needsConfirmation(doc.draft, form.format) && (
             <div className="grid gap-2">
               <label className="card flex cursor-pointer items-start gap-3">
@@ -729,7 +787,7 @@ function DraftEditor({
               {errors.file_confirmed && <p className="error">{errors.file_confirmed}</p>}
             </div>
           )}
-          <Field id="publish-reason" label="Motivo de la publicación" hint="Queda en la auditoría y en el historial." error={errors.reason}>
+          <Field id="publish-reason" label="Motivo de la publicación" hint={doc.current ? "Qué cambió respecto a la versión anterior. Queda en la auditoría y en el historial." : "Queda en la auditoría y en el historial."} error={errors.reason}>
             <textarea id="publish-reason" className="input min-h-24 w-full" value={reason} onChange={(e) => { setReason(e.target.value); setErrors({}); }} />
           </Field>
         </form>
@@ -759,10 +817,9 @@ function DraftEditor({
           {doc.draft && <button type="button" className="danger-outline" disabled={busy} onClick={() => setConfirming("delete")}>Eliminar borrador</button>}
         </div>
         <div className="flex flex-wrap gap-2">
-          {stage !== "prepare" && <button type="button" className="secondary" disabled={busy} onClick={() => setStage(stage === "publish" ? "preview" : "prepare")}>Anterior</button>}
-          {stage !== "publish" && <button type="button" className="secondary" disabled={busy} onClick={() => void save()}>{busy ? "Guardando…" : "Guardar borrador"}</button>}
-          {stage === "prepare" && <button type="button" className="primary" disabled={busy} onClick={() => validate() && setStage("preview")}>Vista previa</button>}
-          {stage === "preview" && <button type="button" className="primary" disabled={busy} onClick={() => setStage("publish")}>Continuar a publicar</button>}
+          {stage === "publish" && <button type="button" className="secondary" disabled={busy} onClick={() => setStage("prepare")}>Anterior</button>}
+          {stage === "prepare" && <button type="button" className="secondary" disabled={busy} onClick={() => void save()}>{busy ? "Guardando…" : "Guardar y salir"}</button>}
+          {stage === "prepare" && <button type="button" className="primary" disabled={busy} onClick={() => validate() && setStage("publish")}>Siguiente: revisar y publicar</button>}
           {stage === "publish" && <button type="submit" form="publish-form" className="primary" disabled={busy}>{busy ? "Publicando…" : `Publicar versión ${next}`}</button>}
         </div>
       </div>}

@@ -1,0 +1,12 @@
+[
+  {
+    "member_id": 31,
+    "name": "Ana Torres",
+    "plan": "Mensual",
+    "ended_at": "2026-12-10",
+    "owes": "2900.00",
+    "failed_attempts": 3,
+    "reason": "3 fallas de cargo domiciliado",
+    "by": "Laura Gerente"
+  }
+]

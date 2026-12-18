@@ -46,6 +46,7 @@ const CONTRACTS = {
   'access-validate': schema('AccessDecision'),
   'refund-result': schema('RefundResult'),
   'billing-risk': { type: 'array', items: schema('BillingRiskRow') },
+  'billing-terminated': { type: 'array', items: schema('TerminatedRow') },
   'staff-payments': schema('StaffPayments'),
   'invoice-export': schema('InvoiceExport'),
   'daily-reports': { type: 'array', items: schema('DailyReportRow') },
@@ -68,6 +69,12 @@ const CONTRACTS = {
   'gym-setup': schema('GymSetup'),
   'gym-create': schema('GymCreate'),
   'billing-policies': { type: 'array', items: schema('BillingPolicy') },
+  'check-ins': schema('CheckInLog'),
+  'gym-details': schema('GymDetails'),
+  cancellation: schema('CancellationStatus'),
+  'contract-rules': schema('ContractRules'),
+  'manual-entry': schema('ManualEntry'),
+  'member-charges': schema('MemberCharges'),
 };
 
 const fixturesDir = path.join(root, 'mocks/fixtures');

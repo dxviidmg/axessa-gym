@@ -1,0 +1,31 @@
+{
+  "id": 41,
+  "scanned_at": "2026-12-15T02:45:11.918932Z",
+  "local_date": "2026-12-14",
+  "result": "allowed",
+  "reason": null,
+  "message": null,
+  "credential_type": "manual",
+  "person": {
+    "member_id": 36,
+    "name": "Ana Ejemplo",
+    "kind": "member"
+  },
+  "area": null,
+  "device": null,
+  "guest_pass_id": null,
+  "opened_by": {
+    "id": 39,
+    "name": "Luis Recepción"
+  },
+  "manual_reason": "El gerente autorizó la entrada",
+  "rule_reason": "suspended",
+  "alerts": [
+    "opened_against_rule"
+  ],
+  "rule": {
+    "allowed": false,
+    "reason": "suspended",
+    "message": "Tu membresía está suspendida por falta de pago. Reactívala desde la app o en recepción."
+  }
+}

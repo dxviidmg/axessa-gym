@@ -144,7 +144,7 @@ function TabContent({ tab, gymId, startCreating }: { tab: Tab; gymId: number; st
     );
   if (tab.core === "classes") return <ClassesAgenda gymId={gymId} />;
   if (tab.core === "booking") return <BookingSettings gymId={gymId} canEdit={staff.role === "owner"} />;
-  if (tab.core === "details" || tab.core === "hours") return <BranchSettings gymId={gymId} view={tab.core} />;
+  if (tab.core === "details" || tab.core === "hours") return <BranchSettings gymId={gymId} view={tab.core} canEdit={staff.role === "owner"} />;
   const definition = ADMIN_MODULES.find((m) => m.id === tab.module);
   const canEdit = Boolean(definition?.editors.includes(staff.role));
   if (tab.module === "planes") return <Plans gymId={gymId} canEdit={canEdit} />;

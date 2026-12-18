@@ -1,0 +1,29 @@
+{
+  "id": 40,
+  "scanned_at": "2026-12-15T02:45:11.898005Z",
+  "local_date": "2026-12-14",
+  "result": "allowed",
+  "reason": null,
+  "message": null,
+  "credential_type": "manual",
+  "person": {
+    "member_id": 36,
+    "name": "Ana Ejemplo",
+    "kind": "member"
+  },
+  "area": null,
+  "device": null,
+  "guest_pass_id": null,
+  "opened_by": {
+    "id": 39,
+    "name": "Luis Recepción"
+  },
+  "manual_reason": "El lector no respondió — Torniquete sin conexión",
+  "rule_reason": "ok",
+  "alerts": [],
+  "rule": {
+    "allowed": true,
+    "reason": "ok",
+    "message": "Presenta tu código en el lector del gimnasio."
+  }
+}
