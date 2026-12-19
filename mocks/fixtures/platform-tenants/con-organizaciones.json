@@ -1,0 +1,34 @@
+[
+  {
+    "id": 1,
+    "name": "Bellwort",
+    "slug": "bellwort",
+    "domain": "app.bellwort.example",
+    "is_active": true,
+    "gym_limit": 3,
+    "gyms": 2,
+    "stripe_configured": true,
+    "owners": [
+      {
+        "email": "owner@bellwort.example",
+        "status": "active"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Cadena Nueva",
+    "slug": null,
+    "domain": null,
+    "is_active": true,
+    "gym_limit": null,
+    "gyms": 0,
+    "stripe_configured": false,
+    "owners": [
+      {
+        "email": "nuevo@cadena.example",
+        "status": "invited"
+      }
+    ]
+  }
+]

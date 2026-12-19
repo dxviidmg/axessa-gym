@@ -1,0 +1,6 @@
+{
+  "open_before": { "value": 7, "unit": "days" },
+  "close_before": { "value": 1, "unit": "hours" },
+  "cancel_before": { "value": 2, "unit": "hours" },
+  "updated_at": "2026-11-20T18:00:00Z"
+}

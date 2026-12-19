@@ -1,0 +1,12 @@
+{
+  "member_id": 1042,
+  "email": "ana.lopez@correo.com",
+  "name": "Ana López",
+  "plan": {
+    "id": 3,
+    "name": "Mensual"
+  },
+  "has_account": false,
+  "invited_at": "2026-12-18T20:15:03Z",
+  "verification_status": "pending"
+}

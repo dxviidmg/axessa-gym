@@ -1,0 +1,106 @@
+{
+  "mode": "multi",
+  "gyms": [
+    {
+      "id": 7,
+      "name": "Sucursal Centro"
+    },
+    {
+      "id": 8,
+      "name": "Sucursal Norte"
+    }
+  ],
+  "current_staff_id": 1,
+  "limits": {
+    "owner": 3,
+    "manager": 5,
+    "receptionist": 5
+  },
+  "members": [
+    {
+      "id": 1,
+      "display_name": "Propietario de ejemplo",
+      "email": "owner@equipo.example",
+      "role": "owner",
+      "gym_id": 7,
+      "status": "active",
+      "expires_at": null,
+      "last_activity_at": null,
+      "is_member": false,
+      "enforce_work_schedule": false,
+      "revision": 1,
+      "history": []
+    },
+    {
+      "id": 2,
+      "display_name": "Recepcionista 1",
+      "email": "recepcion1@equipo.example",
+      "role": "receptionist",
+      "gym_id": 7,
+      "status": "active",
+      "expires_at": null,
+      "last_activity_at": null,
+      "is_member": false,
+      "enforce_work_schedule": false,
+      "revision": 1,
+      "history": []
+    },
+    {
+      "id": 3,
+      "display_name": "Recepcionista 2",
+      "email": "recepcion2@equipo.example",
+      "role": "receptionist",
+      "gym_id": 7,
+      "status": "active",
+      "expires_at": null,
+      "last_activity_at": null,
+      "is_member": false,
+      "enforce_work_schedule": false,
+      "revision": 1,
+      "history": []
+    },
+    {
+      "id": 4,
+      "display_name": "Recepcionista 3",
+      "email": "recepcion3@equipo.example",
+      "role": "receptionist",
+      "gym_id": 7,
+      "status": "active",
+      "expires_at": null,
+      "last_activity_at": null,
+      "is_member": false,
+      "enforce_work_schedule": false,
+      "revision": 1,
+      "history": []
+    },
+    {
+      "id": 5,
+      "display_name": "Recepcionista 4",
+      "email": "recepcion4@equipo.example",
+      "role": "receptionist",
+      "gym_id": 7,
+      "status": "active",
+      "expires_at": null,
+      "last_activity_at": null,
+      "is_member": false,
+      "enforce_work_schedule": false,
+      "revision": 1,
+      "history": []
+    },
+    {
+      "id": 6,
+      "display_name": "Recepcionista 5",
+      "email": "recepcion5@equipo.example",
+      "role": "receptionist",
+      "gym_id": 7,
+      "status": "active",
+      "expires_at": null,
+      "last_activity_at": null,
+      "is_member": false,
+      "enforce_work_schedule": false,
+      "revision": 1,
+      "history": []
+    }
+  ],
+  "simulation": true
+}

@@ -1,0 +1,36 @@
+[
+  {
+    "member_id": 31,
+    "gym": {
+      "id": 7,
+      "name": "Sucursal Unión"
+    },
+    "complete": false,
+    "steps": [
+      {
+        "key": "account",
+        "done": true
+      },
+      {
+        "key": "payment",
+        "done": true
+      },
+      {
+        "key": "identity",
+        "done": false,
+        "status": "pending"
+      }
+    ],
+    "instructions": [
+      "Lleva tu INE, pasaporte u otra identificación oficial.",
+      "El personal revisará tus datos y capturará tu identificación y fotografía.",
+      "Tu código de acceso se activa cuando termine la validación."
+    ],
+    "access": {
+      "allowed": false,
+      "reason": "pending_validation",
+      "message": "Acude a la sucursal con una identificación original (INE / pasaporte). El personal validará tus datos y te tomará una fotografía."
+    },
+    "legal_pending": []
+  }
+]

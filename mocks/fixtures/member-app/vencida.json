@@ -1,0 +1,21 @@
+[
+  {
+    "member_id": 7001,
+    "gym": {
+      "id": 7,
+      "name": "Bellwort · Unión"
+    },
+    "kind": "member",
+    "status": "past_due",
+    "verification_status": "verified",
+    "subscription": {
+      "status": "past_due",
+      "plan": "Mensual"
+    },
+    "access": {
+      "allowed": false,
+      "reason": "overdue",
+      "message": "No pudimos cobrar tu mensualidad. Actualiza tu tarjeta o paga en recepción para volver a entrar."
+    }
+  }
+]

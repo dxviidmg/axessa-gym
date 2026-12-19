@@ -1,0 +1,18 @@
+{
+  "id": 1,
+  "first_name": "Francisco",
+  "last_name": "Mejía",
+  "email": "owner@bellwort.example",
+  "user_type": "staff",
+  "staff": {
+    "role": "owner",
+    "gyms": []
+  },
+  "tenant": {
+    "gym_limit": 1,
+    "gym_count": 0,
+    "gym_management_mode": "single",
+    "primary_gym_id": null,
+    "can_create_gym": true
+  }
+}

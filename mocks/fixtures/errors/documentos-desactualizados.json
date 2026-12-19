@@ -1,0 +1,13 @@
+{
+  "code": "DOCUMENTS_OUTDATED",
+  "message": "Los documentos cambiaron: léelos y acepta de nuevo.",
+  "detail": {
+    "documents": {
+      "contract": 3,
+      "privacy": 2
+    },
+    "stale": [
+      "contract"
+    ]
+  }
+}

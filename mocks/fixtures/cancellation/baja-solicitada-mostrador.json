@@ -1,0 +1,23 @@
+{
+  "member_id": 1,
+  "subscription_status": "active",
+  "cancel": {
+    "state": "requested",
+    "notice_days": 10,
+    "finish_at_desk": true,
+    "requested_at": "2027-01-25T18:00:00Z",
+    "channel": "desk",
+    "access_until": "2027-02-28",
+    "last_charge_date": "2027-02-01",
+    "debt": "0.00",
+    "minimum_term_until": null,
+    "can_request": false,
+    "can_reactivate": true
+  },
+  "revocation": {
+    "deadline": "2027-01-22",
+    "used_service": false,
+    "available": false,
+    "business_days": 10
+  }
+}

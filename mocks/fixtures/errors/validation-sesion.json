@@ -1,0 +1,11 @@
+{
+  "code": "VALIDATION_ERROR",
+  "message": "Revisa los datos capturados.",
+  "detail": {
+    "fields": {
+      "room_id": [
+        "Elige un salón activo de esta sucursal."
+      ]
+    }
+  }
+}

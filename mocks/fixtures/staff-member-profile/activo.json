@@ -1,0 +1,85 @@
+{
+  "member_id": 101,
+  "gym": {
+    "id": 7,
+    "name": "Sucursal Centro"
+  },
+  "name": "Ana Ejemplo",
+  "email": "ana@socio.example",
+  "phone": "5512345678",
+  "verification_status": "verified",
+  "created_at": "2026-11-02T15:04:05Z",
+  "verified_at": "2026-11-02T16:00:00Z",
+  "rejected_at": null,
+  "rejection_reason": "",
+  "documents": [
+    {
+      "id": 1,
+      "kind": "ine_back",
+      "created_at": "2026-11-02T15:30:00Z"
+    },
+    {
+      "id": 2,
+      "kind": "ine_front",
+      "created_at": "2026-11-02T15:29:00Z"
+    },
+    {
+      "id": 3,
+      "kind": "photo",
+      "created_at": "2026-11-02T15:28:00Z"
+    }
+  ],
+  "missing_documents": [],
+  "subscription": {
+    "status": "active",
+    "plan": "Mensual Total",
+    "started_at": "2026-11-02",
+    "next_charge_date": "2027-01-02",
+    "ends_at": null,
+    "suspended_at": null,
+    "suspension_reason": null,
+    "reconnection_deadline": null,
+    "monthly_discount_pct": 10
+  },
+  "charges": [
+    {
+      "id": 55,
+      "type": "monthly",
+      "amount": "599.00",
+      "status": "paid",
+      "due_date": "2026-12-02",
+      "attempts": 1
+    },
+    {
+      "id": 54,
+      "type": "enrollment",
+      "amount": "300.00",
+      "status": "failed",
+      "due_date": "2026-11-02",
+      "attempts": 3
+    }
+  ],
+  "failed_charges": 1,
+  "visits": {
+    "allowed": 14,
+    "denied": 2,
+    "last_allowed_at": "2026-12-12T07:15:00Z"
+  },
+  "legal": [
+    {
+      "document": "Contrato de adhesión",
+      "kind": "contract",
+      "version": 2,
+      "accepted_at": "2026-11-02T15:10:00Z",
+      "channel": "enrollment"
+    }
+  ],
+  "guests": [
+    {
+      "name": "Invitada Ejemplo",
+      "email": "invitada@socio.example",
+      "state": "pending_registration",
+      "expires_at": "2026-12-20T23:59:00Z"
+    }
+  ]
+}

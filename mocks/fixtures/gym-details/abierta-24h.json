@@ -1,0 +1,23 @@
+{
+  "id": 39,
+  "name": "Bellwort Members",
+  "phone": "3312345678",
+  "address": {
+    "street": "Av. Unión",
+    "number": "266",
+    "neighborhood": "Lafayette",
+    "postal_code": "44150",
+    "city": "Guadalajara",
+    "state": "Jalisco"
+  },
+  "timezone": "America/Mexico_City",
+  "schedule": {
+    "open_24h": true,
+    "days": []
+  },
+  "setup_state": "draft",
+  "organization": {
+    "id": 37,
+    "name": "WELLNESS CENTER BELLWORT"
+  }
+}

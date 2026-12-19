@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "name": "Reposición de tarjeta",
+    "kind": "lost_card",
+    "amount": "80.00",
+    "is_active": true
+  },
+  {
+    "id": 2,
+    "name": "Toalla",
+    "kind": "other",
+    "amount": "30.00",
+    "is_active": false
+  }
+]

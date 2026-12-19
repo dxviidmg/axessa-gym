@@ -1,0 +1,81 @@
+{
+  "gym_id": 7,
+  "state": "active",
+  "can_activate": false,
+  "required_done": 6,
+  "required_total": 6,
+  "steps": [
+    {
+      "key": "general",
+      "status": "complete",
+      "required": true,
+      "skippable": false,
+      "pending_reason": null,
+      "updated_at": "2026-11-22T17:00:00Z"
+    },
+    {
+      "key": "billing_policies",
+      "status": "complete",
+      "required": true,
+      "skippable": false,
+      "pending_reason": null,
+      "updated_at": "2026-11-22T17:00:00Z"
+    },
+    {
+      "key": "charge_concepts",
+      "status": "complete",
+      "required": true,
+      "skippable": false,
+      "pending_reason": null,
+      "updated_at": "2026-11-22T17:00:00Z"
+    },
+    {
+      "key": "plans",
+      "status": "complete",
+      "required": true,
+      "skippable": false,
+      "pending_reason": null,
+      "updated_at": "2026-11-22T17:00:00Z"
+    },
+    {
+      "key": "contract",
+      "status": "complete",
+      "required": true,
+      "skippable": false,
+      "pending_reason": null,
+      "updated_at": "2026-11-22T17:00:00Z"
+    },
+    {
+      "key": "payments",
+      "status": "complete",
+      "required": true,
+      "skippable": true,
+      "pending_reason": null,
+      "updated_at": "2026-11-22T17:00:00Z"
+    },
+    {
+      "key": "staff",
+      "status": "complete",
+      "required": false,
+      "skippable": false,
+      "pending_reason": null,
+      "updated_at": "2026-11-22T17:00:00Z"
+    },
+    {
+      "key": "schedule",
+      "status": "complete",
+      "required": false,
+      "skippable": false,
+      "pending_reason": null,
+      "updated_at": "2026-11-22T17:00:00Z"
+    },
+    {
+      "key": "devices",
+      "status": "complete",
+      "required": false,
+      "skippable": false,
+      "pending_reason": null,
+      "updated_at": "2026-11-22T17:00:00Z"
+    }
+  ]
+}

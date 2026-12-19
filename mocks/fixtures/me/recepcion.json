@@ -1,0 +1,16 @@
+{
+  "id": 2,
+  "first_name": "Ana",
+  "last_name": "Martínez",
+  "email": "recepcion@bellwort.example",
+  "user_type": "staff",
+  "staff": {
+    "role": "receptionist",
+    "gyms": [
+      {
+        "id": 7,
+        "name": "Bellwort · Unión"
+      }
+    ]
+  }
+}

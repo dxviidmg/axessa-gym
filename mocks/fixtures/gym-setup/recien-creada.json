@@ -1,0 +1,81 @@
+{
+  "gym_id": 7,
+  "state": "draft",
+  "can_activate": false,
+  "required_done": 1,
+  "required_total": 6,
+  "steps": [
+    {
+      "key": "general",
+      "status": "complete",
+      "required": true,
+      "skippable": false,
+      "pending_reason": null,
+      "updated_at": "2026-11-22T17:00:00Z"
+    },
+    {
+      "key": "billing_policies",
+      "status": "pending",
+      "required": true,
+      "skippable": false,
+      "pending_reason": "Configura la ventana de cobro, la gracia y las fallas.",
+      "updated_at": null
+    },
+    {
+      "key": "charge_concepts",
+      "status": "pending",
+      "required": true,
+      "skippable": false,
+      "pending_reason": "Crea al menos la inscripción y la mensualidad.",
+      "updated_at": null
+    },
+    {
+      "key": "plans",
+      "status": "pending",
+      "required": true,
+      "skippable": false,
+      "pending_reason": "Activa al menos un plan con áreas y conceptos.",
+      "updated_at": null
+    },
+    {
+      "key": "contract",
+      "status": "pending",
+      "required": true,
+      "skippable": false,
+      "pending_reason": "Publica el contrato y el aviso de privacidad vigentes.",
+      "updated_at": null
+    },
+    {
+      "key": "payments",
+      "status": "pending",
+      "required": true,
+      "skippable": true,
+      "pending_reason": "Axessa debe cargar las llaves de Stripe de tu organización.",
+      "updated_at": null
+    },
+    {
+      "key": "staff",
+      "status": "pending",
+      "required": false,
+      "skippable": false,
+      "pending_reason": "Invita a tu manager o a recepción.",
+      "updated_at": null
+    },
+    {
+      "key": "schedule",
+      "status": "pending",
+      "required": false,
+      "skippable": false,
+      "pending_reason": "Agrega tus áreas de acceso y su horario.",
+      "updated_at": null
+    },
+    {
+      "key": "devices",
+      "status": "managed_by_axessa",
+      "required": false,
+      "skippable": false,
+      "pending_reason": "Axessa instalará y vinculará los lectores.",
+      "updated_at": null
+    }
+  ]
+}

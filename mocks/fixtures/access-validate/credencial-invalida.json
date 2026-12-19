@@ -1,0 +1,5 @@
+{
+  "allowed": false,
+  "reason": "invalid_credential",
+  "message": "Código no válido o vencido. Genera uno nuevo en la app."
+}

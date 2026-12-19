@@ -1,0 +1,11 @@
+{
+  "code": "EMAIL_LINKED_TO_ACCOUNT",
+  "message": "El socio ya inició sesión con este correo. Debe cambiarlo desde su cuenta.",
+  "detail": {
+    "fields": {
+      "email": [
+        "El socio debe cambiarlo desde su cuenta."
+      ]
+    }
+  }
+}

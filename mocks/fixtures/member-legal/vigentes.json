@@ -1,0 +1,50 @@
+[
+  {
+    "kind": "contract",
+    "title": "Contrato y anexo técnico",
+    "version": 1,
+    "published_at": "2026-06-01T15:05:00Z",
+    "sections": [
+      {
+        "heading": "Objeto",
+        "body": "Texto de ejemplo de la sección «Objeto». El contenido real lo entrega el gimnasio."
+      },
+      {
+        "heading": "Obligaciones del socio",
+        "body": "Texto de ejemplo de la sección «Obligaciones del socio». El contenido real lo entrega el gimnasio."
+      },
+      {
+        "heading": "Cancelación y revocación",
+        "body": "Texto de ejemplo de la sección «Cancelación y revocación». El contenido real lo entrega el gimnasio."
+      },
+      {
+        "heading": "Anexo técnico",
+        "body": "Texto de ejemplo de la sección «Anexo técnico». El contenido real lo entrega el gimnasio."
+      }
+    ]
+  },
+  {
+    "kind": "privacy",
+    "title": "Aviso de privacidad",
+    "version": 2,
+    "published_at": "2026-11-18T16:00:00Z",
+    "sections": [
+      {
+        "heading": "Responsable",
+        "body": "Texto de ejemplo de la sección «Responsable». El contenido real lo entrega el gimnasio."
+      },
+      {
+        "heading": "Datos que recabamos",
+        "body": "Texto de ejemplo de la sección «Datos que recabamos». El contenido real lo entrega el gimnasio."
+      },
+      {
+        "heading": "Finalidades",
+        "body": "Texto de ejemplo de la sección «Finalidades». El contenido real lo entrega el gimnasio."
+      },
+      {
+        "heading": "Derechos ARCO",
+        "body": "Texto de ejemplo de la sección «Derechos ARCO». El contenido real lo entrega el gimnasio."
+      }
+    ]
+  }
+]

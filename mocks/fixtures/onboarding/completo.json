@@ -1,0 +1,38 @@
+[
+  {
+    "member_id": 31,
+    "gym": {
+      "id": 7,
+      "name": "Sucursal Unión"
+    },
+    "complete": true,
+    "steps": [
+      {
+        "key": "account",
+        "done": true
+      },
+      {
+        "key": "payment",
+        "done": true
+      },
+      {
+        "key": "identity",
+        "done": true,
+        "status": "verified"
+      }
+    ],
+    "instructions": [],
+    "access": {
+      "allowed": true,
+      "reason": "ok",
+      "message": "Presenta tu código en el lector del gimnasio."
+    },
+    "legal_pending": [
+      {
+        "kind": "privacy",
+        "title": "Aviso de privacidad",
+        "version": 3
+      }
+    ]
+  }
+]

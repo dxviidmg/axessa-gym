@@ -1,0 +1,9 @@
+{
+  "revocation_business_days": 10,
+  "enrollment_waiver": "calendar_year",
+  "closure_compensation": {
+    "after_days": 7,
+    "mode": "discount"
+  },
+  "definitive_after_failures": 3
+}
