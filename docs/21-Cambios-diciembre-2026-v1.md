@@ -32,6 +32,7 @@ registrarse, contraseña activada y credenciales propias de Google. Ninguna llav
 | Sucursal → Datos y Horario | Ya guardan (`GET/PATCH staff/gyms/{id}/`). Solo el owner edita; la zona horaria es de solo lectura; errores por campo. Al renombrar se actualiza el selector de sucursales. |
 | Sucursal → Documentos | Publicar en 2 pasos: "Documento" y "Revisar y publicar" (resumen, ver documento opcional, qué pasa al publicar, confirmación y motivo sugerido "Primera versión"). Un borrador listo muestra "Subido, falta publicar" y el botón "Revisar y publicar". Una política agregada con su PDF va directo a revisar y publicar. |
 | Socios → Nueva inscripción | Era maqueta. Ahora: datos y plan → capturar identificación → correo al socio con "Reenviar correo". Si ya tiene membresía en la sucursal, liga a su ficha. |
+| Sucursal → Datos → Ícono de la app | El owner sube el ícono (PNG cuadrado, recomendado 512 × 512) con vista previa y la liga que el socio abre para instalarla. |
 
 ## 4. App del socio (GymPartner)
 
@@ -40,6 +41,9 @@ registrarse, contraseña activada y credenciales propias de Google. Ninguna llav
 - **Alta en mostrador**: aviso "En recepción iniciaron tu inscripción…" y el plan elegido en recepción ya seleccionado.
 - **Antes de pagar**: si la sucursal no ha publicado el contrato o el aviso de privacidad, se dice por qué no se
   puede pagar en lugar de solo desactivar el botón.
+- **App instalable por sucursal**: `/gimnasios/<id>` declara su manifest (`/gimnasios/<id>/manifest.webmanifest`) con el
+  nombre, color e ícono de la sucursal (`/gimnasios/<id>/app-icon.png`) y abre directo en esa sucursal. Sin ícono
+  propio, y en el resto de la app, se usa el de Axessa (`app/manifest.ts`, `public/app-icon-default.png`).
 
 ## 5. Contrato de la API (`docs/api/openapi.yaml`)
 

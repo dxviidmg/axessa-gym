@@ -1899,6 +1899,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/gyms/{gymId}/app/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nombre, color e ícono de la app instalada de una sucursal, sin autenticar
+         * @description Lo usa el front para armar el manifest de `app.<dominio>/gimnasios/{id}`. 404 si la sucursal no
+         *     está activa. `theme_color` es el color principal de la cadena o `#000000`.
+         */
+        get: operations["getPublicGymApp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/gyms/{gymId}/app-icon/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ícono PNG de la app instalada de una sucursal, sin autenticar
+         * @description Usar la `icon_url` de `getPublicGymApp` (cambia con `?v=` al reemplazar el ícono).
+         */
+        get: operations["getPublicGymAppIcon"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/app-icon/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Ícono de la app instalada de la sucursal
+         * @description Personal de la sucursal y superadmin.
+         */
+        get: operations["getGymAppIcon"];
+        /**
+         * Subir o reemplazar el ícono (solo owner)
+         * @description PNG cuadrado de 192 a 2048 px por lado (recomendado 512), máximo 1 MB. El anterior se borra.
+         */
+        put: operations["uploadGymAppIcon"];
+        post?: never;
+        /** Quitar el ícono (solo owner); la app vuelve al de Axessa */
+        delete: operations["deleteGymAppIcon"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/staff/brand/logo/": {
         parameters: {
             query?: never;
@@ -4016,6 +4084,21 @@ export interface components {
             };
             /** @description Solo al revocar. Cargos pagados que se pueden devolver con un caso de reembolso. */
             refundable_charge_ids?: number[];
+        };
+        AppIcon: {
+            has_icon: boolean;
+            /** Format: uri */
+            icon_url: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** @description Nombre con el que se instala (el de la sucursal). */
+            app_name: string;
+        };
+        PublicGymApp: {
+            name: string;
+            /** Format: uri */
+            icon_url: string | null;
+            theme_color: string;
         };
         DeskEnrollmentInput: {
             /** Format: email */
@@ -8168,6 +8251,156 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getPublicGymApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Datos de la app */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGymApp"];
+                };
+            };
+            /** @description Sucursal no activa (`NOT_FOUND`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPublicGymAppIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imagen PNG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description Sucursal no activa o sin ícono (`NOT_FOUND`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGymAppIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado del ícono */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppIcon"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    uploadGymAppIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Ícono guardado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppIcon"];
+                };
+            };
+            /** @description No es PNG, no es cuadrado o el tamaño no cabe (`VALIDATION_ERROR`, `detail.fields.file`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    deleteGymAppIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ícono quitado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppIcon"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
         };
     };
     getBrandLogo: {
