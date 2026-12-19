@@ -14,7 +14,7 @@ export default function SSOCallback() {
         else router.push(url);
       }}
       navigateToSignIn={() => router.push("/sign-in")}
-      navigateToSignUp={() => router.push("/sign-in")}
+      navigateToSignUp={() => router.push("/sign-up")}
     />
   );
 }

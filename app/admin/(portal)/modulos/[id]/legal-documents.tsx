@@ -152,8 +152,9 @@ export default function LegalDocuments({ gymId, canEdit, canAssist = false }: { 
                   onAdded={(doc) => {
                     upsert(doc);
                     if (canEdit) {
+                      // Con su PDF va directo a revisar y publicar, igual que un documento obligatorio subido.
                       setMessage("");
-                      setEditing({ id: doc.id });
+                      setEditing({ id: doc.id, review: draftReady(doc) });
                     } else setMessage(`Agregaste «${doc.title}» con su PDF. El owner lo revisará y publicará.`);
                   }}
                 />
@@ -413,7 +414,7 @@ function AddPolicy({ gymId, assist, onAdded }: { gymId: number; assist: boolean;
         <input id="policy-file" type="file" accept="application/pdf,.pdf" className="input w-full" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setErrors({}); }} />
       </Field>
       <div className="flex flex-wrap gap-2">
-        <button className="primary" disabled={busy}>{busy ? "Agregando…" : file ? "Agregar y revisar PDF" : "Agregar y preparar"}</button>
+        <button className="primary" disabled={busy}>{busy ? "Agregando…" : file ? "Agregar y publicar" : "Agregar y capturar texto"}</button>
         <button type="button" className="secondary" disabled={busy} onClick={() => { setOpen(false); setErrors({}); }}>Cancelar</button>
       </div>
     </form>

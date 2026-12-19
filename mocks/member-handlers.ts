@@ -3,7 +3,7 @@ import type { DocKind, StaffMember } from "../app/admin/staff-api";
 import type { Me } from "../lib/api/types";
 import { canViewIdDocuments } from "../lib/staff";
 import { scenarioFor } from "./scenarios";
-import { findMember, membersOf, missingDocuments, saveMember } from "./world";
+import { addMember, findMember, membersOf, missingDocuments, saveMember } from "./world";
 
 // Socios y verificación de identidad (endpoints que ya existen en Django, docs/07 §2):
 // GET staff/gyms/{id}/members/, GET staff/members/{id}/, POST .../verify/, .../reject/,
@@ -51,6 +51,41 @@ export const memberHandlers = [
     // ?verification=pending → cola de "Por verificar".
     const status = new URL(request.url).searchParams.get("verification");
     return HttpResponse.json(membersOf(gymId).filter((m) => !status || m.verification_status === status));
+  }),
+  // Alta en mostrador (ADM-101): el correo no se envía en la demo.
+  http.post("*/api/staff/gyms/:gymId/members/", async ({ params, request }) => {
+    await delay(300);
+    const gymId = Number(params.gymId);
+    if (!canSee(gymId) || staff()?.role === "superadmin") return forbidden("El alta la hace el personal de la sucursal.");
+    const input = (await request.json().catch(() => ({}))) as { email?: string; first_name?: string; last_name?: string; phone?: string; plan_id?: number | null };
+    const email = (input.email ?? "").trim().toLowerCase();
+    const fields: Record<string, string[]> = {};
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fields.email = ["Escribe un correo válido."];
+    if (!input.first_name?.trim()) fields.first_name = ["Este campo es obligatorio."];
+    if (!input.last_name?.trim()) fields.last_name = ["Este campo es obligatorio."];
+    if (input.phone && !/^\d{10}$/.test(input.phone)) fields.phone = ["Usa 10 dígitos, sin espacios."];
+    if (Object.keys(fields).length)
+      return HttpResponse.json({ code: "VALIDATION_ERROR", message: "Revisa los datos capturados.", detail: { fields } }, { status: 400 });
+    const existing = membersOf(gymId).find((m) => m.email.toLowerCase() === email);
+    if (existing)
+      return HttpResponse.json({ code: "MEMBER_ALREADY_ENROLLED", message: "Esa persona ya tiene una membresía en esta sucursal.", detail: { member_id: existing.member_id } }, { status: 409 });
+    const first = input.first_name!.trim(), last = input.last_name!.trim();
+    const m = addMember(gymId, {
+      gym: { id: gymId, name: membersOf(gymId)[0]?.gym.name ?? "Sucursal" }, name: `${first} ${last}`, first_name: first, last_name: last,
+      birth_date: null, email, phone: input.phone ?? "", verification_status: "pending", verified_at: null, rejected_at: null,
+      rejection_reason: "", created_at: new Date().toISOString(), documents: [], missing_documents: ["photo", "identification"],
+    });
+    return HttpResponse.json({
+      member_id: m.member_id, email, name: m.name, plan: input.plan_id ? { id: input.plan_id, name: "Plan elegido" } : null,
+      has_account: false, invited_at: new Date().toISOString(), verification_status: "pending",
+    }, { status: 201 });
+  }),
+  http.post("*/api/staff/members/:id/invite/", async ({ params }) => {
+    await delay(200);
+    const m = member(params);
+    if (!m) return notFound();
+    return HttpResponse.json({ member_id: m.member_id, email: m.email, name: m.name, plan: null, has_account: false,
+      invited_at: new Date().toISOString(), verification_status: m.verification_status });
   }),
   http.get("*/api/staff/members/:id/", async ({ params }) => {
     await delay(200);

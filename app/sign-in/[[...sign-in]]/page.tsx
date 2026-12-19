@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, type FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSignIn, useUser } from "@clerk/nextjs";
 
@@ -15,14 +16,22 @@ const isSafeRedirect = (url: string | null): url is string =>
 
 type ClerkErr = { code?: string; longMessage?: string; message?: string } | null;
 
+const MESSAGES: Record<string, string> = {
+  form_identifier_not_found: "No hay una cuenta con ese correo. Crea tu cuenta o entra con Google.",
+  form_password_incorrect: "La contraseña no es correcta.",
+  strategy_for_user_invalid: "Esa cuenta no tiene contraseña: entra con «Continuar con Google».",
+  too_many_requests: "Demasiados intentos. Espera un momento e intenta de nuevo.",
+};
+
 const describe = (error: ClerkErr) =>
   error
-    ? `${error.code ?? "error"}: ${error.longMessage ?? error.message ?? ""}`
+    ? MESSAGES[error.code ?? ""] ?? `${error.code ?? "error"}: ${error.longMessage ?? error.message ?? ""}`
     : null;
 
 function SignInForm() {
   const portal = usePortal();
   const portalInfo = PORTALS[portal];
+  const admin = portal === "staff" || portal === "platform";
   const { signIn, fetchStatus } = useSignIn();
   const { isLoaded, isSignedIn } = useUser();
   const router = useRouter();
@@ -33,7 +42,11 @@ function SignInForm() {
 
   const redirectUrl =
     searchParams.get("redirect_url") ?? searchParams.get("next");
-  const target = portal === "legacy" && isSafeRedirect(redirectUrl) ? redirectUrl : SUCCESS_REDIRECT;
+  // ?next=/gimnasios/<id> (liga del alta en mostrador): pasa por la comprobación de acceso y llega ahí.
+  const next = searchParams.get("next");
+  const target = portal === "legacy" && isSafeRedirect(redirectUrl)
+    ? redirectUrl
+    : !admin && next && /^\/gimnasios(\/\d+)?$/.test(next) ? `${SUCCESS_REDIRECT}?next=${encodeURIComponent(next)}` : SUCCESS_REDIRECT;
   const loading = !isLoaded || fetchStatus === "fetching" || googlePending || !!isSignedIn;
 
   useEffect(() => {
@@ -82,8 +95,6 @@ function SignInForm() {
       setGooglePending(false);
     }
   };
-
-  const admin = portal === "staff" || portal === "platform";
 
   const content = (
     <>
@@ -136,6 +147,11 @@ function SignInForm() {
       </button>
       {googlePending && <p role="status" className="caption mt-3">Google se abrirá en esta misma pestaña.</p>}
       {error && <p role="alert" className="error mt-4 break-words">{error}</p>}
+      {!admin && (
+        <p className="caption mt-6 text-center">
+          ¿No tienes cuenta? <Link href={target.includes("?next=") ? `/sign-up?${target.split("?")[1]}` : "/sign-up"} className="underline">Crea tu cuenta</Link>
+        </p>
+      )}
     </>
   );
 

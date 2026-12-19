@@ -105,6 +105,16 @@ export function saveMember(member: StaffMember) {
   } catch {}
 }
 
+// Alta en mostrador simulada: se agrega al directorio de la sucursal con el siguiente id.
+export function addMember(gymId: number, data: Omit<StaffMember, "member_id">): StaffMember {
+  const list = membersOf(gymId);
+  const member = { ...data, member_id: Math.max(gymId * 1000, ...list.map((m) => m.member_id)) + 1 };
+  try {
+    localStorage.setItem(membersKey(gymId), JSON.stringify([...list, member]));
+  } catch {}
+  return member;
+}
+
 export function findMember(memberId: number): StaffMember | null {
   return membersOf(Math.floor(memberId / 1000)).find((m) => m.member_id === memberId) ?? null;
 }

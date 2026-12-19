@@ -85,3 +85,6 @@ export type GymUpdate = Schemas["GymUpdate"];
 // Baja anticipada, revocación y reglas del contrato (anexo).
 export type CancellationStatus = Schemas["CancellationStatus"];
 export type ContractRules = Schemas["ContractRules"];
+// Alta de socios en mostrador.
+export type DeskEnrollment = Schemas["DeskEnrollment"];
+export type DeskEnrollmentInput = Schemas["DeskEnrollmentInput"];

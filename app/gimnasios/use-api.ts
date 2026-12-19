@@ -38,6 +38,8 @@ export type Membership = {
   verification_status: "pending" | "verified";
   subscription: { status: string; plan: string } | null;
   access: { allowed: boolean; reason: string; message: string };
+  // Alta en mostrador sin terminar: plan que eligió en recepción.
+  suggested_plan_id?: number | null;
 };
 
 export type Gym = {

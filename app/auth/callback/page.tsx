@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { usePortal } from "../../portal-context";
 import { canEnterPortal, PORTALS } from "@/lib/portals";
@@ -9,11 +9,14 @@ import { canEnterPortal, PORTALS } from "@/lib/portals";
 import { useApi } from "../../gimnasios/use-api";
 
 // El personal entra al portal; los socios, a sus gimnasios. El rol lo decide la API.
-export default function PostSignInRedirect() {
+function PostSignInRedirect() {
   const { isLoaded, isSignedIn } = useUser();
   const api = useApi();
   const router = useRouter();
   const portal = usePortal();
+  // Liga del alta en mostrador: al terminar, al gimnasio donde lo inscribieron.
+  const rawNext = useSearchParams().get("next");
+  const next = rawNext && /^\/gimnasios(\/\d+)?$/.test(rawNext) ? rawNext : null;
   const { signOut } = useClerk();
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -33,15 +36,15 @@ export default function PostSignInRedirect() {
           return;
         }
         const destination = portal === "legacy"
-          ? body.staff?.role === "superadmin" ? "/platform" : body.staff ? "/admin" : "/gimnasios"
-          : PORTALS[portal].home;
+          ? body.staff?.role === "superadmin" ? "/platform" : body.staff ? "/admin" : next ?? "/gimnasios"
+          : portal === "partner" && next ? next : PORTALS[portal].home;
         router.replace(destination);
       })
       .catch(() => {
         if (!controller.signal.aborted) setError("No pudimos consultar tus permisos. Revisa la conexión con el backend e intenta de nuevo.");
       });
     return () => controller.abort();
-  }, [isLoaded, isSignedIn, api, router, portal, attempt]);
+  }, [isLoaded, isSignedIn, api, router, portal, attempt, next]);
 
   const admin = portal === "staff" || portal === "platform";
   const body = <>
@@ -56,4 +59,13 @@ export default function PostSignInRedirect() {
   // El personal y la consola ven el estilo del portal admin desde la comprobación de acceso.
   if (admin) return <div className="admin-ui admin-login-page"><main className="flex-1 px-4"><section className="panel admin-login-card">{body}</section></main></div>;
   return <main className="mx-auto w-full max-w-[520px] px-6 py-12">{body}</main>;
+}
+
+// useSearchParams necesita Suspense para compilar la página.
+export default function Page() {
+  return (
+    <Suspense>
+      <PostSignInRedirect />
+    </Suspense>
+  );
 }

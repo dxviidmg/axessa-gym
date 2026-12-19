@@ -39,7 +39,7 @@ async function Auth({ children }: { children: React.ReactNode }) {
   if (setup.error) return <DemoConfigError message={setup.error} />;
   if (isDemoRequest(process.env, host))
     return <PortalProvider portal={portal}><DemoSession><MockProvider>{children}</MockProvider></DemoSession></PortalProvider>;
-  return <ClerkProvider signInUrl="/sign-in"><ClerkSession><PortalProvider portal={portal}><MockProvider>{children}</MockProvider></PortalProvider></ClerkSession></ClerkProvider>;
+  return <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up"><ClerkSession><PortalProvider portal={portal}><MockProvider>{children}</MockProvider></PortalProvider></ClerkSession></ClerkProvider>;
 }
 
 // Configuración de demo incompleta o en producción: se detiene con un mensaje, nunca se abre sin sesión.

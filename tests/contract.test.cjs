@@ -72,6 +72,7 @@ const CONTRACTS = {
   'check-ins': schema('CheckInLog'),
   'gym-details': schema('GymDetails'),
   cancellation: schema('CancellationStatus'),
+  'desk-enrollment': schema('DeskEnrollment'),
   'contract-rules': schema('ContractRules'),
   'manual-entry': schema('ManualEntry'),
   'member-charges': schema('MemberCharges'),
