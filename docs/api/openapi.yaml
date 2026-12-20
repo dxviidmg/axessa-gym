@@ -3890,6 +3890,114 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
+  /api/public/gyms/{gymId}/app/:
+    get:
+      operationId: getPublicGymApp
+      summary: Nombre, color e ícono de la app instalada de una sucursal, sin autenticar
+      description: |
+        Lo usa el front para armar el manifest de `app.<dominio>/gimnasios/{id}`. 404 si la sucursal no
+        está activa. `theme_color` es el color principal de la cadena o `#000000`.
+      x-historias: [ADM-303]
+      x-estado: existe
+      security: []
+      parameters:
+        - {in: path, name: gymId, required: true, schema: {type: integer}}
+      responses:
+        "200":
+          description: Datos de la app
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PublicGymApp"}
+              examples:
+                con-icono:
+                  externalValue: ../../mocks/fixtures/public-gym-app/con-icono.json
+        "404":
+          description: Sucursal no activa (`NOT_FOUND`)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/public/gyms/{gymId}/app-icon/:
+    get:
+      operationId: getPublicGymAppIcon
+      summary: Ícono PNG de la app instalada de una sucursal, sin autenticar
+      description: Usar la `icon_url` de `getPublicGymApp` (cambia con `?v=` al reemplazar el ícono).
+      x-estado: existe
+      security: []
+      parameters:
+        - {in: path, name: gymId, required: true, schema: {type: integer}}
+      responses:
+        "200":
+          description: Imagen PNG
+          content:
+            image/png: {schema: {type: string, format: binary}}
+        "404":
+          description: Sucursal no activa o sin ícono (`NOT_FOUND`)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/staff/gyms/{gymId}/app-icon/:
+    parameters:
+      - {in: path, name: gymId, required: true, schema: {type: integer}}
+    get:
+      operationId: getGymAppIcon
+      summary: Ícono de la app instalada de la sucursal
+      description: Personal de la sucursal y superadmin.
+      x-historias: [ADM-303]
+      x-estado: existe
+      responses:
+        "200":
+          description: Estado del ícono
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AppIcon"}
+              examples:
+                con-icono:
+                  externalValue: ../../mocks/fixtures/app-icon/con-icono.json
+                sin-icono:
+                  externalValue: ../../mocks/fixtures/app-icon/sin-icono.json
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+    put:
+      operationId: uploadGymAppIcon
+      summary: Subir o reemplazar el ícono (solo owner)
+      description: PNG cuadrado de 192 a 2048 px por lado (recomendado 512), máximo 1 MB. El anterior se borra.
+      x-historias: [ADM-303]
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        "200":
+          description: Ícono guardado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AppIcon"}
+        "400":
+          description: No es PNG, no es cuadrado o el tamaño no cabe (`VALIDATION_ERROR`, `detail.fields.file`)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+    delete:
+      operationId: deleteGymAppIcon
+      summary: Quitar el ícono (solo owner); la app vuelve al de Axessa
+      x-historias: [ADM-303]
+      x-estado: existe
+      responses:
+        "200":
+          description: Ícono quitado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AppIcon"}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
   /api/staff/brand/logo/:
     get:
       operationId: getBrandLogo
@@ -3996,6 +4104,73 @@ paths:
         "401": {$ref: '#/components/responses/NoAutenticado'}
         "403": {$ref: '#/components/responses/SinPermiso'}
         "404": {$ref: '#/components/responses/NoEncontrado'}
+    post:
+      operationId: createDeskEnrollment
+      summary: Alta de un socio en mostrador (ADM-101)
+      description: |
+        Recepción, gerente u owner. Crea el usuario (sin cuenta todavía) y su socio en la sucursal, guarda el
+        plan que eligió y le manda un correo con la liga para crear su cuenta con ese correo (o entrar si ya
+        tiene), aceptar privacidad y contrato él mismo y registrar su tarjeta; queda inscrito al pagar.
+        Una cuenta que ya existe conserva sus datos (solo se llenan los vacíos). 201 si el socio es nuevo en la
+        sucursal, 200 si ya existía sin membresía vigente (se vuelve a enviar el correo). La identificación se
+        captura después con `documents/` y `verify/`.
+      x-historias: [ADM-101, ADM-201]
+      x-estado: existe
+      parameters:
+        - {in: path, name: gymId, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeskEnrollmentInput'}
+      responses:
+        "201":
+          description: Alta creada y correo enviado
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskEnrollment'}
+              examples:
+                nueva:
+                  externalValue: ../../mocks/fixtures/desk-enrollment/nueva.json
+        "200":
+          description: El socio ya existía sin membresía vigente; se actualizó el plan y se reenvió el correo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskEnrollment'}
+        "400":
+          description: Datos inválidos (`VALIDATION_ERROR`, `detail.fields`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+        "409":
+          description: Ya tiene membresía en la sucursal (`MEMBER_ALREADY_ENROLLED`, `detail.member_id`) o es invitado (`NOT_A_MEMBER`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/staff/members/{memberId}/invite/:
+    post:
+      operationId: resendDeskEnrollment
+      summary: Reenviar el correo del alta en mostrador
+      description: Recepción, gerente u owner. 409 `MEMBER_ALREADY_ENROLLED` si ya terminó su inscripción.
+      x-historias: [ADM-101]
+      x-estado: existe
+      parameters:
+        - {in: path, name: memberId, required: true, schema: {type: integer}}
+      responses:
+        "200":
+          description: Correo reenviado
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskEnrollment'}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+        "409":
+          description: Ya terminó su inscripción (`MEMBER_ALREADY_ENROLLED`)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /api/staff/members/{memberId}/profile/:
     get:
       operationId: getStaffMemberProfile
@@ -6037,6 +6212,9 @@ components:
         verification_status:
           type: string
           enum: [pending, verified]
+        suggested_plan_id:
+          type: [integer, "null"]
+          description: Alta en mostrador sin terminar; el plan que eligió en recepción. null con membresía vigente.
         subscription:
           oneOf:
             - type: "null"
@@ -7528,6 +7706,53 @@ components:
           type: array
           items: {type: integer}
           description: Solo al revocar. Cargos pagados que se pueden devolver con un caso de reembolso.
+    AppIcon:
+      type: object
+      additionalProperties: false
+      required: [has_icon, icon_url, updated_at, app_name]
+      properties:
+        has_icon: {type: boolean}
+        icon_url: {type: [string, "null"], format: uri}
+        updated_at: {type: [string, "null"], format: date-time}
+        app_name: {type: string, description: Nombre con el que se instala (el de la sucursal).}
+    PublicGymApp:
+      type: object
+      additionalProperties: false
+      required: [name, icon_url, theme_color]
+      properties:
+        name: {type: string}
+        icon_url: {type: [string, "null"], format: uri}
+        theme_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+    DeskEnrollmentInput:
+      type: object
+      additionalProperties: false
+      required: [email, first_name, last_name]
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+        first_name: {type: string, minLength: 1, maxLength: 150}
+        last_name: {type: string, minLength: 1, maxLength: 150}
+        phone: {type: string, pattern: '^(\d{10})?$', description: 10 dígitos o vacío.}
+        plan_id: {type: [integer, "null"], description: Plan a la venta de la sucursal; null = lo elige en la app.}
+    DeskEnrollment:
+      type: object
+      additionalProperties: false
+      required: [member_id, email, name, plan, has_account, invited_at, verification_status]
+      properties:
+        member_id: {type: integer}
+        email: {type: string}
+        name: {type: string}
+        plan:
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [id, name]
+              properties:
+                id: {type: integer}
+                name: {type: string}
+        has_account: {type: boolean, description: Ya tenía cuenta; la liga es para entrar, no para registrarse.}
+        invited_at: {type: [string, "null"], format: date-time}
+        verification_status: {type: string, enum: [pending, verified, rejected]}
     StaffMemberDocumentUpload:
       type: object
       required: [kind, file]

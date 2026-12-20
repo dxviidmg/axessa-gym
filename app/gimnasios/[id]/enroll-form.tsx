@@ -47,7 +47,9 @@ export default function EnrollForm({
   const api = useApi();
   const { identity } = useAppSession();
   const [restored] = useState(() => (typeof window === "undefined" ? null : readDraft(gym.id)));
-  const [planId, setPlanId] = useState<number | null>(restored?.planId ?? null);
+  // El plan que eligió en recepción (alta en mostrador) se propone si sigue a la venta.
+  const suggested = gym.plans.some((p) => p.id === gym.membership?.suggested_plan_id) ? gym.membership?.suggested_plan_id ?? null : null;
+  const [planId, setPlanId] = useState<number | null>(restored?.planId ?? suggested);
   const [fields, setFields] = useState<Fields | null>(restored ? { first_name: restored.first_name, last_name: restored.last_name, phone: restored.phone } : null);
   const [accepted, setAccepted] = useState(restored?.accepted ?? false);
   const [errors, setErrors] = useState<Errors>({});
@@ -342,6 +344,12 @@ export default function EnrollForm({
           </div>
         ) : !docs ? (
           <p className="text-neutral-300" role="status">Cargando documentos…</p>
+        ) : !contract || !privacy ? (
+          // Sin contrato o aviso publicados no se puede pagar: se dice por qué en vez de solo bloquear el botón.
+          <p role="alert" className="notice">
+            Este gimnasio todavía no publica su {!contract && !privacy ? "contrato ni su aviso de privacidad" : !contract ? "contrato" : "aviso de privacidad"},
+            así que aún no puedes pagar. Avísale a recepción; en cuanto lo publiquen podrás continuar.
+          </p>
         ) : (
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             {[contract, privacy].map(

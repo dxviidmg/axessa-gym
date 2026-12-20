@@ -46,3 +46,11 @@ test('la invitación de personal se abre sin sesión; el resto del portal no', (
   for (const path of ['/admin', '/admin/modulos/personal', '/admin/invitacion/otra', '/gimnasios']) assert.equal(isPublicPath(path), false, path);
   assert.equal(isPublicPath('/sign-in/sso-callback'), true);
 });
+
+test('solo el socio se registra por su cuenta; el personal usa su invitación', () => {
+  assert.equal(isPublicPath('/sign-up'), true);
+  assert.equal(pathAllowed('partner', '/sign-up'), true);
+  assert.equal(pathAllowed('legacy', '/sign-up'), true);
+  assert.equal(pathAllowed('staff', '/sign-up'), false);
+  assert.equal(pathAllowed('platform', '/sign-up'), false);
+});

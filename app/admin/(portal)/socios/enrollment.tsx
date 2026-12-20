@@ -1,172 +1,176 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Check, Clock3 } from "lucide-react";
+import { type FormEvent, useEffect, useState } from "react";
+import { Check, Mail, ScanFace } from "lucide-react";
 
+import type { ApiError, DeskEnrollment, Plan } from "@/lib/api/types";
 import { branchHref } from "@/lib/navigation";
+import { useStaffApi } from "../../staff-api";
 
-// Nueva inscripción en mostrador (vista previa, ADM-101). Doc 15 §10:
-// - NAV-02: el avance se guarda como borrador de esta pestaña del navegador (sessionStorage) por
-//   sucursal: si cambias de pestaña, de sucursal o de ruta, al volver se recupera. "Salir de
-//   inscripción" pide confirmar si hay datos.
-// - NAV-03: al terminar, salida explícita al directorio. No se inventa un socio ni un ID.
+// Alta en mostrador (ADM-101, POST staff/gyms/{id}/members/). Recepción captura los datos y el plan
+// que eligió el cliente, después su identificación con el flujo de validación de siempre. Al cliente
+// le llega un correo para crear su cuenta con ese correo, aceptar privacidad y contrato (lo hace él,
+// no el personal) y registrar su tarjeta: al pagar queda inscrito.
 
-type Draft = { step: number; data: Record<string, string>; consent: boolean; paid: boolean };
-const EMPTY: Draft = { step: 0, data: {}, consent: false, paid: false };
-const STAGES = ["Correo", "Datos", "Privacidad", "Identidad", "Plan", "Pago"];
-const key = (gymId: string) => `admin-enrollment-draft:${gymId}`;
-
-function load(gymId: string): Draft | null {
-  try {
-    const raw = sessionStorage.getItem(key(gymId));
-    return raw ? { ...EMPTY, ...(JSON.parse(raw) as Draft) } : null;
-  } catch {
-    return null;
-  }
-}
-function store(gymId: string, draft: Draft | null) {
-  try {
-    if (draft) sessionStorage.setItem(key(gymId), JSON.stringify(draft));
-    else sessionStorage.removeItem(key(gymId));
-  } catch {}
-}
-const hasData = (d: Draft) => d.step > 0 || Object.values(d.data).some((v) => v.trim()) || d.consent;
+type Fields = { email: string; first_name: string; last_name: string; phone: string; plan_id: string };
+const EMPTY: Fields = { email: "", first_name: "", last_name: "", phone: "", plan_id: "" };
+const STAGES = ["Datos y plan", "Identificación", "Correo al socio"];
+const mxn = (cents: number) => (cents / 100).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 
 export default function AssistedEnrollment({ gymId }: { gymId: string }) {
-  const router = useRouter();
-  const [restored] = useState(() => (typeof window === "undefined" ? null : load(gymId)));
-  const [draft, setDraftState] = useState<Draft>(restored ?? EMPTY);
-  const [confirmExit, setConfirmExit] = useState(false);
+  const api = useStaffApi();
+  const [fields, setFields] = useState<Fields>(EMPTY);
+  const [plans, setPlans] = useState<Plan[] | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<{ text: string; memberId?: number } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState<DeskEnrollment | null>(null);
+  const [resent, setResent] = useState("");
   const directory = /^\d+$/.test(gymId) ? branchHref(gymId, "socios") : "/admin";
-  const { step, data, consent, paid } = draft;
 
-  const setDraft = (next: Draft) => {
-    setDraftState(next);
-    store(gymId, hasData(next) && !next.paid ? next : null);
+  useEffect(() => {
+    let active = true;
+    api<Plan[]>(`staff/gyms/${gymId}/plans/`)
+      .then(({ res, body }) => active && setPlans(res.ok && Array.isArray(body) ? body.filter((p) => p.status === "on_sale") : []))
+      .catch(() => active && setPlans([]));
+    return () => {
+      active = false;
+    };
+  }, [api, gymId]);
+
+  const set = (key: keyof Fields, value: string) => {
+    setFields((f) => ({ ...f, [key]: value }));
+    setErrors((e) => ({ ...e, [key]: "" }));
   };
-  const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
-  const exit = () => {
-    store(gymId, null);
-    router.push(directory);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setFormError(null);
+    const local: Record<string, string> = {};
+    if (!fields.email.trim()) local.email = "Escribe el correo del cliente.";
+    if (!fields.first_name.trim()) local.first_name = "Escribe su nombre.";
+    if (!fields.last_name.trim()) local.last_name = "Escribe sus apellidos.";
+    if (fields.phone && !/^\d{10}$/.test(fields.phone)) local.phone = "Usa 10 dígitos, sin espacios.";
+    setErrors(local);
+    if (Object.keys(local).length) return;
+    setSaving(true);
+    try {
+      const { res, body } = await api<DeskEnrollment & ApiError>(`staff/gyms/${gymId}/members/`, {
+        method: "POST",
+        body: JSON.stringify({
+          email: fields.email.trim(), first_name: fields.first_name.trim(), last_name: fields.last_name.trim(),
+          phone: fields.phone, plan_id: fields.plan_id ? Number(fields.plan_id) : null,
+        }),
+      });
+      if (res.ok && body) return setDone(body);
+      const detail = (body?.detail ?? {}) as { fields?: Record<string, string[]>; member_id?: number };
+      if (detail.fields) setErrors(Object.fromEntries(Object.entries(detail.fields).map(([k, v]) => [k, v[0]])));
+      setFormError({ text: body?.message ?? "No pudimos registrar el alta.", memberId: detail.member_id });
+    } catch {
+      setFormError({ text: "No pudimos registrar el alta. Revisa tu conexión." });
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const resend = async () => {
+    if (!done) return;
+    setResent("");
+    const { res, body } = await api<DeskEnrollment & ApiError>(`staff/members/${done.member_id}/invite/`, { method: "POST" });
+    if (res.ok && body) {
+      setDone(body);
+      setResent(`Reenviamos el correo a ${body.email}.`);
+    } else setResent(body?.message ?? "No pudimos reenviar el correo.");
+  };
+
+  const error = (key: keyof Fields) =>
+    errors[key] ? <span className="mt-1 block text-sm text-red-400" id={`desk-${key}-error`}>{errors[key]}</span> : null;
+  const input = (key: keyof Fields, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <label className="label">
+      {label}
+      <input className="input mt-2 w-full" value={fields[key]} aria-invalid={!!errors[key]}
+        aria-describedby={errors[key] ? `desk-${key}-error` : undefined} onChange={(e) => set(key, e.target.value)} {...props} />
+      {error(key)}
+    </label>
+  );
+  const step = done ? 1 : 0;
 
   return (
-    <section className="panel grid max-w-3xl gap-4">
-      {restored && hasData(restored) && !paid && (
-        <p role="status" className="notice">
-          Recuperamos la inscripción que dejaste a medias.{" "}
-          <button type="button" className="tertiary" onClick={() => setDraft(EMPTY)}>
-            Empezar de nuevo
-          </button>
-        </p>
-      )}
-      <ol className="flex flex-wrap gap-3" aria-label="Pasos de la inscripción">
+    <section className="panel grid max-w-3xl gap-5">
+      <ol className="flex flex-wrap gap-3" aria-label="Pasos del alta">
         {STAGES.map((stage, i) => (
-          <li className="badge" key={stage} aria-current={step === i ? "step" : undefined}>
-            {i + 1}. {stage}
+          <li className={`badge ${i < step ? "status-success" : ""}`} key={stage} aria-current={step === i ? "step" : undefined}>
+            {i < step && <Check size={14} aria-hidden />} {i + 1}. {stage}
           </li>
         ))}
       </ol>
-      <h3 className="font-display text-2xl">{STAGES[step]}</h3>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          set({ step: Math.min(step + 1, 5) });
-        }}
-      >
-        {step === 0 && (
-          <>
-            <label className="label">
-              Correo del cliente
-              <input type="email" required className="input mt-2 mb-4" value={data.email ?? ""} onChange={(e) => set({ data: { ...data, email: e.target.value } })} />
-            </label>
-            <p className="caption mb-3">No se envía ningún código. Para recorrer la demo introduce 123456.</p>
-            <label className="label">
-              Código dictado por el cliente
-              <input required pattern="123456" title="Código de demostración: 123456" className="input mt-2" value={data.code ?? ""} onChange={(e) => set({ data: { ...data, code: e.target.value } })} />
-            </label>
-          </>
-        )}
-        {step === 1 && (
-          <div className="grid gap-4">
-            {["Nombre", "Apellidos", "Teléfono"].map((label) => (
-              <label className="label" key={label}>
-                {label}
-                <input required className="input mt-2" value={data[label] ?? ""} onChange={(e) => set({ data: { ...data, [label]: e.target.value } })} />
-              </label>
-            ))}
-          </div>
-        )}
-        {step === 2 && (
-          <>
-            <p className="notice mb-4">El aviso legal debe llegar versionado del backend. Este texto no sustituye el documento real.</p>
-            <label className="flex items-center gap-3">
-              <input type="checkbox" required checked={consent} onChange={(e) => set({ consent: e.target.checked })} />
-              Simular aceptación del aviso por el cliente
-            </label>
-          </>
-        )}
-        {step === 3 && (
-          <p className="notice">
-            Captura de identificación y foto: se reutilizará el flujo existente cuando la API devuelva el ID del alta asistida y la evidencia de consentimiento. No captures documentos reales en esta demo.
+
+      {!done ? (
+        <form className="grid gap-4" onSubmit={submit} noValidate>
+          <p className="muted">
+            Captura los datos del cliente. Al guardar le llega un correo para crear su cuenta, aceptar el aviso de privacidad y el
+            contrato y registrar su tarjeta. Queda inscrito cuando se confirma el pago.
           </p>
-        )}
-        {step === 4 && (
+          {input("email", "Correo del cliente", { type: "email", autoComplete: "off", required: true })}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {input("first_name", "Nombre", { required: true })}
+            {input("last_name", "Apellidos", { required: true })}
+          </div>
+          {input("phone", "Teléfono (opcional)", { inputMode: "numeric", maxLength: 10, placeholder: "10 dígitos" })}
           <label className="label">
-            Plan de demostración
-            <select required className="input mt-2" value={data.plan ?? ""} onChange={(e) => set({ data: { ...data, plan: e.target.value } })}>
-              <option value="">Selecciona</option>
-              <option>Mensual (demo)</option>
-              <option>10 visitas (demo)</option>
-              <option>Pase de día · 1 visita (demo)</option>
+            Plan que eligió
+            <select className="input mt-2 w-full" value={fields.plan_id} onChange={(e) => set("plan_id", e.target.value)}
+              aria-invalid={!!errors.plan_id} aria-describedby={errors.plan_id ? "desk-plan_id-error" : undefined}>
+              <option value="">Que lo elija en la app</option>
+              {(plans ?? []).map((p) => (
+                <option key={p.id} value={p.id}>{p.name} · {mxn(p.price)}</option>
+              ))}
             </select>
+            {plans === null && <span className="caption">Cargando planes…</span>}
+            {plans?.length === 0 && <span className="caption">No hay planes a la venta en esta sucursal.</span>}
+            {error("plan_id")}
           </label>
-        )}
-        {step === 5 && (
-          <div>
-            <Clock3 size={32} aria-hidden />
-            <h4 className="mt-3 text-xl font-semibold">{paid ? "Pago simulado confirmado" : "Esperando pago · simulación"}</h4>
-            <p className="muted my-4">
-              {paid
-                ? "En producción el servidor crearía al socio y lo verías en el directorio. Esta demo no crea ningún socio."
-                : "La API proporcionará el QR y la liga de checkout y notificará el pago. No se inventa un QR de pago ni se envía correo."}
+          {formError && (
+            <p role="alert" className="notice">
+              {formError.text}{" "}
+              {formError.memberId && <Link className="underline" href={`/admin/socios/${formError.memberId}`}>Ver socio</Link>}
             </p>
-            {!paid && (
-              <button type="button" className="secondary" onClick={() => set({ paid: true })}>
-                <Check size={16} aria-hidden />
-                Simular confirmación de pago
-              </button>
+          )}
+          <div className="flex flex-wrap gap-3">
+            <button className="primary" disabled={saving}>{saving ? "Guardando…" : "Guardar y continuar"}</button>
+            <Link href={directory} className="quiet">Cancelar</Link>
+          </div>
+        </form>
+      ) : (
+        <div className="grid gap-5">
+          <div className="card grid gap-2">
+            <h3 className="flex items-center gap-2 font-semibold"><ScanFace size={18} aria-hidden /> Identificación</h3>
+            {done.verification_status === "verified" ? (
+              <p className="muted">Su identidad ya está validada.</p>
+            ) : (
+              <>
+                <p className="muted">Toma su foto y su identificación ahora, mientras está en mostrador.</p>
+                <Link className="primary w-fit" href={`/admin/socios/${done.member_id}/validar`}>Capturar identificación</Link>
+              </>
             )}
           </div>
-        )}
-
-        <div className="mt-6 flex flex-wrap gap-3">
-          {step > 0 && !paid && (
-            <button type="button" className="secondary" onClick={() => set({ step: step - 1 })}>
-              Anterior
-            </button>
-          )}
-          {step < 5 && <button className="primary">Continuar</button>}
-          {paid ? (
-            <Link href={directory} className="primary" onClick={() => store(gymId, null)}>
-              Terminar y volver al directorio
-            </Link>
-          ) : (
-            <button type="button" className="quiet ml-auto" onClick={() => (hasData(draft) ? setConfirmExit(true) : exit())}>
-              Salir de inscripción
-            </button>
-          )}
-        </div>
-      </form>
-
-      {confirmExit && (
-        <div role="alert" className="notice grid gap-3">
-          <p>Si sales, se borran los datos capturados de esta inscripción. No se creó ningún socio.</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="danger" onClick={exit}>Sí, salir y borrar</button>
-            <button type="button" className="secondary" onClick={() => setConfirmExit(false)}>Seguir inscribiendo</button>
+          <div className="card grid gap-2">
+            <h3 className="flex items-center gap-2 font-semibold"><Mail size={18} aria-hidden /> Correo al socio</h3>
+            <p>
+              Le enviamos a <strong>{done.email}</strong> la liga para {done.has_account ? "entrar con su cuenta" : "crear su cuenta con ese correo"},
+              {done.plan ? ` revisar su plan (${done.plan.name}),` : " elegir su plan,"} aceptar los documentos y registrar su tarjeta.
+            </p>
+            <p className="caption">Si no le llega en unos minutos, que revise spam o promociones, o reenvíalo.</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" className="secondary" onClick={() => void resend()}>Reenviar correo</button>
+              {resent && <p role="status" className="caption">{resent}</p>}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link className="secondary" href={`/admin/socios/${done.member_id}`}>Ver socio</Link>
+            <button type="button" className="quiet" onClick={() => { setDone(null); setFields(EMPTY); setResent(""); }}>Nueva inscripción</button>
+            <Link className="quiet" href={directory}>Volver al directorio</Link>
           </div>
         </div>
       )}

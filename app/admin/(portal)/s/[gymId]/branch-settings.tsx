@@ -7,6 +7,7 @@ import type { ApiError, GymDetails, GymUpdate } from "@/lib/api/types";
 import { useBranches } from "../../branches";
 import { useGymExperience } from "../../shell";
 import { useStaffApi } from "../../../staff-api";
+import AppIconSettings from "./app-icon-settings";
 
 // Datos generales y horario de la sucursal (GET/PATCH /api/staff/gyms/{id}/, BE-104).
 // Solo el owner edita; gerente, recepción y superadmin consultan. La zona horaria no se cambia.
@@ -244,6 +245,8 @@ export default function BranchSettings({ gymId, view, canEdit }: { gymId: number
           <Link href="/admin/organizacion/pagos" className="quiet w-fit">Ver pagos de la organización</Link>
         </section>
       )}
+
+      {view === "details" && <AppIconSettings gymId={gymId} canEdit={canEdit} />}
     </div>
   );
 }

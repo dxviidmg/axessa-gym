@@ -1899,6 +1899,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/gyms/{gymId}/app/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nombre, color e ícono de la app instalada de una sucursal, sin autenticar
+         * @description Lo usa el front para armar el manifest de `app.<dominio>/gimnasios/{id}`. 404 si la sucursal no
+         *     está activa. `theme_color` es el color principal de la cadena o `#000000`.
+         */
+        get: operations["getPublicGymApp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/gyms/{gymId}/app-icon/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ícono PNG de la app instalada de una sucursal, sin autenticar
+         * @description Usar la `icon_url` de `getPublicGymApp` (cambia con `?v=` al reemplazar el ícono).
+         */
+        get: operations["getPublicGymAppIcon"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/gyms/{gymId}/app-icon/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Ícono de la app instalada de la sucursal
+         * @description Personal de la sucursal y superadmin.
+         */
+        get: operations["getGymAppIcon"];
+        /**
+         * Subir o reemplazar el ícono (solo owner)
+         * @description PNG cuadrado de 192 a 2048 px por lado (recomendado 512), máximo 1 MB. El anterior se borra.
+         */
+        put: operations["uploadGymAppIcon"];
+        post?: never;
+        /** Quitar el ícono (solo owner); la app vuelve al de Axessa */
+        delete: operations["deleteGymAppIcon"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/staff/brand/logo/": {
         parameters: {
             query?: never;
@@ -1962,7 +2030,36 @@ export interface paths {
          */
         get: operations["listStaffGymMembers"];
         put?: never;
-        post?: never;
+        /**
+         * Alta de un socio en mostrador (ADM-101)
+         * @description Recepción, gerente u owner. Crea el usuario (sin cuenta todavía) y su socio en la sucursal, guarda el
+         *     plan que eligió y le manda un correo con la liga para crear su cuenta con ese correo (o entrar si ya
+         *     tiene), aceptar privacidad y contrato él mismo y registrar su tarjeta; queda inscrito al pagar.
+         *     Una cuenta que ya existe conserva sus datos (solo se llenan los vacíos). 201 si el socio es nuevo en la
+         *     sucursal, 200 si ya existía sin membresía vigente (se vuelve a enviar el correo). La identificación se
+         *     captura después con `documents/` y `verify/`.
+         */
+        post: operations["createDeskEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/members/{memberId}/invite/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reenviar el correo del alta en mostrador
+         * @description Recepción, gerente u owner. 409 `MEMBER_ALREADY_ENROLLED` si ya terminó su inscripción.
+         */
+        post: operations["resendDeskEnrollment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2946,6 +3043,8 @@ export interface components {
             status: string;
             /** @enum {string} */
             verification_status: "pending" | "verified";
+            /** @description Alta en mostrador sin terminar; el plan que eligió en recepción. null con membresía vigente. */
+            suggested_plan_id?: number | null;
             subscription: null | {
                 status: string;
                 plan: string;
@@ -3985,6 +4084,46 @@ export interface components {
             };
             /** @description Solo al revocar. Cargos pagados que se pueden devolver con un caso de reembolso. */
             refundable_charge_ids?: number[];
+        };
+        AppIcon: {
+            has_icon: boolean;
+            /** Format: uri */
+            icon_url: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** @description Nombre con el que se instala (el de la sucursal). */
+            app_name: string;
+        };
+        PublicGymApp: {
+            name: string;
+            /** Format: uri */
+            icon_url: string | null;
+            theme_color: string;
+        };
+        DeskEnrollmentInput: {
+            /** Format: email */
+            email: string;
+            first_name: string;
+            last_name: string;
+            /** @description 10 dígitos o vacío. */
+            phone?: string;
+            /** @description Plan a la venta de la sucursal; null = lo elige en la app. */
+            plan_id?: number | null;
+        };
+        DeskEnrollment: {
+            member_id: number;
+            email: string;
+            name: string;
+            plan: null | {
+                id: number;
+                name: string;
+            };
+            /** @description Ya tenía cuenta; la liga es para entrar */
+            has_account: boolean;
+            /** Format: date-time */
+            invited_at: string | null;
+            /** @enum {string} */
+            verification_status: "pending" | "verified" | "rejected";
         };
         StaffMemberDocumentUpload: {
             kind: components["schemas"]["StaffMemberDocumentKind"];
@@ -8114,6 +8253,156 @@ export interface operations {
             };
         };
     };
+    getPublicGymApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Datos de la app */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGymApp"];
+                };
+            };
+            /** @description Sucursal no activa (`NOT_FOUND`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPublicGymAppIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imagen PNG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description Sucursal no activa o sin ícono (`NOT_FOUND`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGymAppIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado del ícono */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppIcon"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    uploadGymAppIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Ícono guardado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppIcon"];
+                };
+            };
+            /** @description No es PNG, no es cuadrado o el tamaño no cabe (`VALIDATION_ERROR`, `detail.fields.file`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    deleteGymAppIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ícono quitado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppIcon"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
     getBrandLogo: {
         parameters: {
             query?: never;
@@ -8244,6 +8533,94 @@ export interface operations {
             401: components["responses"]["NoAutenticado"];
             403: components["responses"]["SinPermiso"];
             404: components["responses"]["NoEncontrado"];
+        };
+    };
+    createDeskEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeskEnrollmentInput"];
+            };
+        };
+        responses: {
+            /** @description El socio ya existía sin membresía vigente; se actualizó el plan y se reenvió el correo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskEnrollment"];
+                };
+            };
+            /** @description Alta creada y correo enviado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskEnrollment"];
+                };
+            };
+            /** @description Datos inválidos (`VALIDATION_ERROR`, `detail.fields`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Ya tiene membresía en la sucursal (`MEMBER_ALREADY_ENROLLED`, `detail.member_id`) o es invitado (`NOT_A_MEMBER`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resendDeskEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Correo reenviado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskEnrollment"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Ya terminó su inscripción (`MEMBER_ALREADY_ENROLLED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getStaffMemberProfile: {

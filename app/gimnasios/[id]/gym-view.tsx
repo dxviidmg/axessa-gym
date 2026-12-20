@@ -116,13 +116,18 @@ export default function GymView() {
             <p role="status" className="notice mb-6">
               Este gimnasio se está preparando. Todavía no puedes inscribirte, comprar, reservar ni entrar. Vuelve pronto.
             </p>
-          ) : gym.membership ? (
+          ) : gym.membership?.subscription ? (
             <Access gymId={gym.id} />
           ) : (
             <>
+              {/* Sin membresía vigente (nuevo, alta en mostrador sin terminar o membresía terminada). */}
               {!paymentProblem && (
                 <p role="status" className="notice mb-6">
-                  No tienes membresía en este gimnasio. Elige un plan para inscribirte.
+                  {gym.membership?.suggested_plan_id
+                    ? "En recepción iniciaron tu inscripción. Revisa tu plan, acepta los documentos y registra tu tarjeta para terminar."
+                    : gym.membership
+                      ? "No tienes una membresía vigente en este gimnasio. Elige un plan para inscribirte de nuevo."
+                      : "No tienes membresía en este gimnasio. Elige un plan para inscribirte."}
                 </p>
               )}
               <EnrollForm gym={gym} onDone={load} paymentProblem={paymentProblem} />
