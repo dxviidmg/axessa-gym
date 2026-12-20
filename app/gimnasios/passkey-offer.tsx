@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useUser } from "@clerk/nextjs";
+import { useReverification, useUser } from "@clerk/nextjs";
+import { isReverificationCancelledError } from "@clerk/nextjs/errors";
 import { Fingerprint } from "lucide-react";
 
 import { useAppSession } from "../session-context";
@@ -28,6 +29,9 @@ function Offer() {
   const [show, setShow] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  // Crear una passkey es una acción sensible: si la sesión no es reciente, Clerk pide confirmar la
+  // identidad (contraseña o código al correo) en su ventana y luego reintenta solo.
+  const createPasskey = useReverification(() => user?.createPasskey());
 
   useEffect(() => {
     if (!isLoaded || !user || deviceHasPasskey() || offerDismissed()) return;
@@ -44,10 +48,14 @@ function Offer() {
     setPending(true);
     setMessage(null);
     try {
-      await user.createPasskey();
+      await createPasskey();
       markDeviceHasPasskey();
       setMessage({ tone: "ok", text: "Listo. La próxima vez toca «Entrar con huella o Face ID» en el inicio de sesión." });
     } catch (error) {
+      if (isReverificationCancelledError(error)) {
+        setMessage({ tone: "error", text: "Se canceló la confirmación. Toca «Activar» para intentarlo de nuevo." });
+        return;
+      }
       if (passkeyErrorCode(error) === "passkey_already_exists") markDeviceHasPasskey();
       setMessage({ tone: "error", text: describePasskeyError(error) });
     } finally {
