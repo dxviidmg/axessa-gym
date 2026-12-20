@@ -24,6 +24,11 @@ registrarse, contraseña activada y credenciales propias de Google. Ninguna llav
 - `?next=/gimnasios/<id>` (liga del alta en mostrador) se respeta en `/sign-up`, `/sign-in` y `/auth/callback`;
   solo se aceptan rutas de `/gimnasios`.
 - `/sign-up` es pública (`lib/portals.ts`, con prueba en `tests/portals.test.cjs`).
+- **Huella o Face ID (passkeys de Clerk).** En la app del socio sale una tarjeta "Entra con tu huella o Face ID"
+  (`app/gimnasios/passkey-offer.tsx`) que crea la passkey en ese teléfono; sale una vez por dispositivo.
+  El login muestra "Entrar con huella o Face ID" en dispositivos con lector o PIN del sistema
+  (`signIn.passkey`). Las passkeys se ven y se borran en el menú de la cuenta (botón de usuario → Seguridad).
+  Requiere activar **Passkeys** en Clerk (instancia de producción) y solo funciona en el dominio real con https.
 
 ## 3. Portal del personal
 

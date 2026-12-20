@@ -4,10 +4,12 @@ import { Suspense, type FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSignIn, useUser } from "@clerk/nextjs";
+import { Fingerprint } from "lucide-react";
 
 import ChainHeader from "../../chain-header";
 import { usePortal } from "../../portal-context";
 import { PORTALS } from "@/lib/portals";
+import { biometricsAvailable, describePasskeyError, markDeviceHasPasskey } from "@/lib/passkeys";
 
 const SUCCESS_REDIRECT = "/auth/callback";
 
@@ -39,6 +41,9 @@ function SignInForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [googlePending, setGooglePending] = useState(false);
+  const [passkeyPending, setPasskeyPending] = useState(false);
+  // Solo en dispositivos con huella, Face ID o PIN del sistema.
+  const [canUsePasskey, setCanUsePasskey] = useState(false);
 
   const redirectUrl =
     searchParams.get("redirect_url") ?? searchParams.get("next");
@@ -47,11 +52,30 @@ function SignInForm() {
   const target = portal === "legacy" && isSafeRedirect(redirectUrl)
     ? redirectUrl
     : !admin && next && /^\/gimnasios(\/\d+)?$/.test(next) ? `${SUCCESS_REDIRECT}?next=${encodeURIComponent(next)}` : SUCCESS_REDIRECT;
-  const loading = !isLoaded || fetchStatus === "fetching" || googlePending || !!isSignedIn;
+  const loading = !isLoaded || fetchStatus === "fetching" || googlePending || passkeyPending || !!isSignedIn;
 
   useEffect(() => {
     if (isSignedIn) router.replace(target);
   }, [isSignedIn, target, router]);
+
+  useEffect(() => {
+    let current = true;
+    biometricsAvailable().then((ok) => current && setCanUsePasskey(ok));
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  const finish = async () => {
+    const { error: finErr } = await signIn.finalize({
+      navigate: ({ decorateUrl }) => {
+        const url = decorateUrl(target);
+        if (url.startsWith("http")) window.location.href = url;
+        else router.push(url);
+      },
+    });
+    if (finErr) setError(describe(finErr));
+  };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -65,16 +89,26 @@ function SignInForm() {
     if (err) return setError(describe(err));
 
     if (signIn.status === "complete") {
-      const { error: finErr } = await signIn.finalize({
-        navigate: ({ decorateUrl }) => {
-          const url = decorateUrl(target);
-          if (url.startsWith("http")) window.location.href = url;
-          else router.push(url);
-        },
-      });
-      if (finErr) setError(describe(finErr));
+      await finish();
     } else {
       setError(`Paso adicional requerido (estado: ${signIn.status}).`);
+    }
+  };
+
+  const signInWithPasskey = async () => {
+    if (loading) return;
+    setError(null);
+    setPasskeyPending(true);
+    try {
+      const { error: err } = await signIn.passkey({ flow: "discoverable" });
+      if (err) return setError(describePasskeyError(err));
+      if (signIn.status !== "complete") return setError(`Paso adicional requerido (estado: ${signIn.status}).`);
+      markDeviceHasPasskey();
+      await finish();
+    } catch (err) {
+      setError(describePasskeyError(err));
+    } finally {
+      setPasskeyPending(false);
     }
   };
 
@@ -146,6 +180,12 @@ function SignInForm() {
         {googlePending ? "Conectando con Google…" : "Continuar con Google"}
       </button>
       {googlePending && <p role="status" className="caption mt-3">Google se abrirá en esta misma pestaña.</p>}
+      {canUsePasskey && (
+        <button type="button" onClick={signInWithPasskey} disabled={loading} className="secondary mt-3 inline-flex w-full items-center justify-center gap-2">
+          <Fingerprint size={18} aria-hidden />
+          {passkeyPending ? "Esperando tu huella o Face ID…" : "Entrar con huella o Face ID"}
+        </button>
+      )}
       {error && <p role="alert" className="error mt-4 break-words">{error}</p>}
       {!admin && (
         <p className="caption mt-6 text-center">
