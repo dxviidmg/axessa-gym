@@ -3890,6 +3890,114 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
+  /api/public/gyms/{gymId}/app/:
+    get:
+      operationId: getPublicGymApp
+      summary: Nombre, color e ícono de la app instalada de una sucursal, sin autenticar
+      description: |
+        Lo usa el front para armar el manifest de `app.<dominio>/gimnasios/{id}`. 404 si la sucursal no
+        está activa. `theme_color` es el color principal de la cadena o `#000000`.
+      x-historias: [ADM-303]
+      x-estado: existe
+      security: []
+      parameters:
+        - {in: path, name: gymId, required: true, schema: {type: integer}}
+      responses:
+        "200":
+          description: Datos de la app
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PublicGymApp"}
+              examples:
+                con-icono:
+                  externalValue: ../../mocks/fixtures/public-gym-app/con-icono.json
+        "404":
+          description: Sucursal no activa (`NOT_FOUND`)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/public/gyms/{gymId}/app-icon/:
+    get:
+      operationId: getPublicGymAppIcon
+      summary: Ícono PNG de la app instalada de una sucursal, sin autenticar
+      description: Usar la `icon_url` de `getPublicGymApp` (cambia con `?v=` al reemplazar el ícono).
+      x-estado: existe
+      security: []
+      parameters:
+        - {in: path, name: gymId, required: true, schema: {type: integer}}
+      responses:
+        "200":
+          description: Imagen PNG
+          content:
+            image/png: {schema: {type: string, format: binary}}
+        "404":
+          description: Sucursal no activa o sin ícono (`NOT_FOUND`)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/staff/gyms/{gymId}/app-icon/:
+    parameters:
+      - {in: path, name: gymId, required: true, schema: {type: integer}}
+    get:
+      operationId: getGymAppIcon
+      summary: Ícono de la app instalada de la sucursal
+      description: Personal de la sucursal y superadmin.
+      x-historias: [ADM-303]
+      x-estado: existe
+      responses:
+        "200":
+          description: Estado del ícono
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AppIcon"}
+              examples:
+                con-icono:
+                  externalValue: ../../mocks/fixtures/app-icon/con-icono.json
+                sin-icono:
+                  externalValue: ../../mocks/fixtures/app-icon/sin-icono.json
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+    put:
+      operationId: uploadGymAppIcon
+      summary: Subir o reemplazar el ícono (solo owner)
+      description: PNG cuadrado de 192 a 2048 px por lado (recomendado 512), máximo 1 MB. El anterior se borra.
+      x-historias: [ADM-303]
+      x-estado: existe
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        "200":
+          description: Ícono guardado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AppIcon"}
+        "400":
+          description: No es PNG, no es cuadrado o el tamaño no cabe (`VALIDATION_ERROR`, `detail.fields.file`)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
+    delete:
+      operationId: deleteGymAppIcon
+      summary: Quitar el ícono (solo owner); la app vuelve al de Axessa
+      x-historias: [ADM-303]
+      x-estado: existe
+      responses:
+        "200":
+          description: Ícono quitado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AppIcon"}
+        "403": {$ref: '#/components/responses/SinPermiso'}
+        "404": {$ref: '#/components/responses/NoEncontrado'}
   /api/staff/brand/logo/:
     get:
       operationId: getBrandLogo
@@ -7598,6 +7706,23 @@ components:
           type: array
           items: {type: integer}
           description: Solo al revocar. Cargos pagados que se pueden devolver con un caso de reembolso.
+    AppIcon:
+      type: object
+      additionalProperties: false
+      required: [has_icon, icon_url, updated_at, app_name]
+      properties:
+        has_icon: {type: boolean}
+        icon_url: {type: [string, "null"], format: uri}
+        updated_at: {type: [string, "null"], format: date-time}
+        app_name: {type: string, description: Nombre con el que se instala (el de la sucursal).}
+    PublicGymApp:
+      type: object
+      additionalProperties: false
+      required: [name, icon_url, theme_color]
+      properties:
+        name: {type: string}
+        icon_url: {type: [string, "null"], format: uri}
+        theme_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
     DeskEnrollmentInput:
       type: object
       additionalProperties: false
