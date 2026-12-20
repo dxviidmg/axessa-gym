@@ -29,6 +29,15 @@ registrarse, contraseña activada y credenciales propias de Google. Ninguna llav
   El login muestra "Entrar con huella o Face ID" en dispositivos con lector o PIN del sistema
   (`signIn.passkey`). Las passkeys se ven y se borran en el menú de la cuenta (botón de usuario → Seguridad).
   Requiere activar **Passkeys** en Clerk (instancia de producción) y solo funciona en el dominio real con https.
+- **Candado de la app instalada** (`app/gimnasios/app-lock.tsx`). Si el teléfono tiene la huella activada,
+  al abrir la app instalada (o al volver después de 5 minutos en segundo plano) se pide la huella o Face ID
+  antes de mostrar la pantalla; la sesión sigue abierta y la pantalla ya cargó debajo. No aplica en el
+  navegador normal ni justo después de iniciar sesión. Usa la reverificación de Clerk con passkey
+  (`session.verifyWithPasskey`). "Entrar con otra cuenta" cierra la sesión.
+- En el menú de la cuenta (botón de usuario), si el teléfono tiene la huella activada: "No pedir huella al abrir
+  la app" / "Pedir huella al abrir la app". Es por teléfono y viene prendido al activar la huella.
+- En `app.` la raíz y `/sign-in` llevan directo a `/gimnasios` si ya hay sesión (sin pasar por el login).
+  El manifest genérico abre en `/gimnasios`.
 
 ## 3. Portal del personal
 
