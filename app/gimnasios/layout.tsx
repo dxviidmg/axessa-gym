@@ -1,3 +1,4 @@
+import AppLock from "./app-lock";
 import PasskeyOffer from "./passkey-offer";
 import SessionButton from "./session-button";
 
@@ -21,6 +22,7 @@ export default function DashboardLayout({
           <SessionButton />
         </header>
         <main className="flex-1 px-[clamp(20px,6vw,36px)] pb-[26px] pt-[34px]">
+          <AppLock />
           <PasskeyOffer />
           {children}
         </main>

@@ -7,6 +7,12 @@ import { isPublicPath, pathAllowed, portalFromHost, PORTALS } from "./lib/portal
 const clerk = clerkMiddleware(async (auth, request) => {
   const portal = portalFromHost(request.headers.get("host") ?? request.nextUrl.host);
   const path = request.nextUrl.pathname;
+  // La app del socio no tiene portada: con sesión abierta entra directo (la app instalada abre aquí
+  // o en el login); sin sesión, al login.
+  if (portal === "partner" && (path === "/" || (path === "/sign-in" && !request.nextUrl.search))) {
+    const { userId } = await auth();
+    if (userId) return NextResponse.redirect(new URL(PORTALS.partner.home, request.url));
+  }
   if (portal !== "legacy" && path === "/") {
     return NextResponse.redirect(new URL("/sign-in", request.url));
   }

@@ -14,6 +14,7 @@ import {
   markDeviceHasPasskey,
   offerDismissed,
   passkeyErrorCode,
+  setAppLockEnabled,
 } from "@/lib/passkeys";
 
 // Invita al socio a activar la entrada con huella o Face ID en este teléfono. Sale una vez por
@@ -34,7 +35,7 @@ function Offer() {
   const createPasskey = useReverification(() => user?.createPasskey());
 
   useEffect(() => {
-    if (!isLoaded || !user || deviceHasPasskey() || offerDismissed()) return;
+    if (!isLoaded || !user || deviceHasPasskey(user.id) || offerDismissed()) return;
     let current = true;
     biometricsAvailable().then((ok) => current && setShow(ok));
     return () => {
@@ -49,14 +50,15 @@ function Offer() {
     setMessage(null);
     try {
       await createPasskey();
-      markDeviceHasPasskey();
+      markDeviceHasPasskey(user.id);
+      setAppLockEnabled(true);
       setMessage({ tone: "ok", text: "Listo. La próxima vez toca «Entrar con huella o Face ID» en el inicio de sesión." });
     } catch (error) {
       if (isReverificationCancelledError(error)) {
         setMessage({ tone: "error", text: "Se canceló la confirmación. Toca «Activar» para intentarlo de nuevo." });
         return;
       }
-      if (passkeyErrorCode(error) === "passkey_already_exists") markDeviceHasPasskey();
+      if (passkeyErrorCode(error) === "passkey_already_exists") markDeviceHasPasskey(user.id);
       setMessage({ tone: "error", text: describePasskeyError(error) });
     } finally {
       setPending(false);
