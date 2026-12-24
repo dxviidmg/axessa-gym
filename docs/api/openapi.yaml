@@ -6364,7 +6364,7 @@ components:
       type: object
       required: [token, expires_in]
       properties:
-        token: {type: string}
+        token: {type: string, description: "QR corto: 48 caracteres Base32 (A-Z, 2-7), firmado por sucursal (doc 20 §5)"}
         expires_in: {type: integer, description: Segundos de vigencia}
     GuestPasses:
       type: object

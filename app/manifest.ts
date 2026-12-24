@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Axessa",
     short_name: "Axessa",
-    start_url: "/",
+    start_url: "/gimnasios",
     display: "standalone",
     background_color: "#000000",
     theme_color: "#000000",

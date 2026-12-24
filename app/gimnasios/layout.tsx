@@ -1,3 +1,5 @@
+import AppLock from "./app-lock";
+import PasskeyOffer from "./passkey-offer";
 import SessionButton from "./session-button";
 
 export default function DashboardLayout({
@@ -20,6 +22,8 @@ export default function DashboardLayout({
           <SessionButton />
         </header>
         <main className="flex-1 px-[clamp(20px,6vw,36px)] pb-[26px] pt-[34px]">
+          <AppLock />
+          <PasskeyOffer />
           {children}
         </main>
         <footer className="mx-[clamp(20px,6vw,36px)] border-t border-neutral-700 py-[18px] text-[0.83rem] text-neutral-400">

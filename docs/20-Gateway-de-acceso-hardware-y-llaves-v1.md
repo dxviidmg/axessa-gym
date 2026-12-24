@@ -114,7 +114,7 @@ Cookie: session=<id>
 1. El lector hace `GET /qa/mcardsea.php?cardid=…`.
 2. El gateway valida que la petición venga de la IP del lector registrado y obtiene su punto de acceso.
 3. Clasifica `cardid`:
-   - **QR de Axessa:** base64url de 96 bytes, unos 128 caracteres (§5). Verifica la firma con la llave del `kid`, la vigencia y que no se haya usado antes.
+   - **QR de Axessa:** 48 caracteres Base32 (§5). Verifica el HMAC con la llave del `kid` de su sucursal, la vigencia y que no se haya usado antes.
    - **Tarjeta MIFARE:** cadena corta en hexadecimal. La busca en el inventario de tarjetas de la copia local.
    - **Otra cosa:** se rechaza con `INVALID_CREDENTIAL`.
 4. Aplica la regla de acceso del doc 06 §11 con la copia local: área del punto de acceso, horario en la zona horaria de la sucursal, estado, visitas, pase de invitado y anti-rebote.
@@ -134,30 +134,37 @@ Cookie: session=<id>
 
 ## 5. Formato del QR firmado
 
-Datos binarios de **32 bytes** más **64 de firma**. Total: 96 bytes, que en base64url sin relleno son **128 caracteres**. Base64url no usa `&`, `=` ni `?`, así que no rompe la URL del lector.
+**Implementado en el backend (diciembre 2026, `access/tokens.py`).** En pruebas, el lector sí leía el JWT de
+~286 caracteres (QR versión 11, 61 × 61 módulos), pero le costaba. El formato corto queda en **30 bytes**, que en
+**Base32 mayúsculas sin relleno son 48 caracteres**: QR **versión 3, de 29 × 29 módulos** (con corrección M), con
+cada módulo casi del doble de tamaño. Base32 solo usa `A-Z` y `2-7`: cabe en el modo alfanumérico del QR y no
+usa `&`, `=`, `?`, `%` ni espacios, así que no rompe la URL del lector.
 
 | Bytes | Campo | Notas |
 |---|---|---|
-| 1 | `v` | Versión del formato (1) |
-| 1 | `kid` | Llave con la que se firmó (§6) |
+| 1 | `v` y `kid` | Versión del formato (4 bits altos, hoy 1) y llave con la que se firmó (4 bits bajos, 0 a 15) |
 | 1 | `typ` | 1 socio, 2 invitado |
-| 8 | `sub` | Usuario que entra |
-| 8 | `ref` | Suscripción (socio) o pase de invitado |
-| 4 | `gym` | Sucursal; el gateway rechaza otra |
-| 4 | `dev` | Dispositivo que lo pidió (`DEVICE_NOT_ACTIVE`) |
+| 4 | `sub` | Socio que entra (`members.Member`, uint32) |
+| 4 | `ref` | Pase de invitado; 0 para socios |
 | 4 | `iat` | Emisión, segundos Unix |
-| 1 | `ttl` | Vigencia en segundos (30, T4) |
-| 64 | `sig` | Firma Ed25519 de los 32 bytes anteriores |
+| 16 | `mac` | HMAC-SHA256 de los 14 bytes anteriores con la llave de la sucursal, recortado a 128 bits |
 
-- **Anti-reuso (RN-43):** el gateway guarda en memoria el hash de cada QR usado hasta que vence. Al reiniciar, rechaza los QR emitidos antes del arranque.
-- **Reloj:** el gateway sincroniza la hora por NTP. Si se desfasa más de 5 s, manda alerta. Se tolera ±5 s en la vigencia.
-- La respuesta de `POST /access/qr` sigue igual para el front: entrega el texto del QR. Solo cambia lo que el servidor pone adentro.
+- **Llave por sucursal**, no par público/privado. El QR no lleva la sucursal: firmado con la llave de otra no pasa.
+  Si se roba un gateway solo se podrían fabricar QR de esa sucursal, y ese gateway ya controla su relé, así que el
+  riesgo casi no crece. Con 128 bits, adivinar una firma es inviable.
+- **Vigencia:** 30 s (T4) con ±5 s de tolerancia de reloj.
+- **Anti-reuso (RN-43):** el gateway guarda en memoria el hash de cada QR usado hasta que vence. Al reiniciar,
+  rechaza los QR emitidos antes del arranque.
+- **Reloj:** el gateway sincroniza la hora por NTP. Si se desfasa más de 5 s, manda alerta.
+- La respuesta de `POST /access/qr` sigue igual para el front: entrega el texto del QR.
+- **En la app:** margen blanco de 4 módulos, módulos de pixeles enteros, negro sobre blanco, pantalla encendida
+  (Wake Lock) y modo escaneo a pantalla completa (`app/gimnasios/scan-qr.tsx`).
 
 ## 6. Llaves y rotación anual
 
 | Llave | Dónde vive | Qué protege | Rotación |
 |---|---|---|---|
-| **Firma de QR** (Ed25519) | Solo en el servidor, en KMS o HSM. Si el KMS elegido no firma Ed25519, usar ECDSA P-256: la firma también mide 64 bytes. | Que nadie fabrique un QR válido | **Anual.** La llave nueva se publica a los gateways 30 días antes con un `kid` nuevo; el día del cambio el servidor empieza a firmar con ella y la anterior se retira cuando vence el último QR (segundos). |
+| **Firma de QR** (HMAC-SHA256, una por sucursal) | En el servidor, cifrada con `FIELD_ENCRYPTION_KEY` (`access.AccessKey`); en el gateway, en el TPM. | Que nadie fabrique un QR válido | **Cada 180 días**, sola (`rotate_access_keys` diario en Heroku Scheduler), y **de inmediato** si se roba o se pierde el gateway (`--gym <id>` o el admin). La llave nueva toma el siguiente `kid`; la anterior se acepta solo mientras vence el último QR (segundos). Falta el canal para entregarla al gateway. |
 | **Identidad del gateway** (certificado de cliente mTLS) | TPM 2.0 del mini PC; no se puede exportar | Que solo ese equipo hable con el servidor | **Anual.** 30 días antes de vencer, el gateway pide la renovación con una solicitud firmada por su certificado vigente. Si vence, hay que volver a darlo de alta. |
 | **Disco** | LUKS ligado al TPM con Secure Boot | La copia local (datos de socios) si roban el equipo | Con el equipo |
 
@@ -237,7 +244,7 @@ No van en `openapi.yaml` porque el front no los usa. Se documentan aparte cuando
 
 Antes de escribir el driver:
 
-1. **QR de 128 caracteres** en base64url. Revisar si llega completo y sin cambios en `cardid`, y cuánto tarda.
+1. **QR de 48 caracteres** en Base32 y, para comparar, el JWT anterior de ~286. Revisar si llegan completos y sin cambios en `cardid`, y cuánto tarda cada uno.
 2. **Tiempo máximo de respuesta** del lector: responder a los 0,5, 1, 2 y 5 s, y ver cuándo falla.
 3. Si el lector **reintenta** cuando no hay respuesta, aceptar el reintento sin duplicar el evento.
 4. Confirmar que la **ruta y el puerto** del servidor se pueden configurar.

@@ -24,6 +24,25 @@ registrarse, contraseña activada y credenciales propias de Google. Ninguna llav
 - `?next=/gimnasios/<id>` (liga del alta en mostrador) se respeta en `/sign-up`, `/sign-in` y `/auth/callback`;
   solo se aceptan rutas de `/gimnasios`.
 - `/sign-up` es pública (`lib/portals.ts`, con prueba en `tests/portals.test.cjs`).
+- **Huella o Face ID (passkeys de Clerk).** En la app del socio sale una tarjeta "Entra con tu huella o Face ID"
+  (`app/gimnasios/passkey-offer.tsx`) que crea la passkey en ese teléfono; sale una vez por dispositivo.
+  El login muestra "Entrar con huella o Face ID" en dispositivos con lector o PIN del sistema
+  (`signIn.passkey`). Las passkeys se ven y se borran en el menú de la cuenta (botón de usuario → Seguridad).
+  Requiere activar **Passkeys** en Clerk (instancia de producción) y solo funciona en el dominio real con https.
+- **Candado de la app instalada** (`app/gimnasios/app-lock.tsx`). Si el teléfono tiene la huella activada,
+  al abrir la app instalada (o al volver después de 5 minutos en segundo plano) se pide la huella o Face ID
+  antes de mostrar la pantalla; la sesión sigue abierta y la pantalla ya cargó debajo. No aplica en el
+  navegador normal ni justo después de iniciar sesión. Usa la reverificación de Clerk con passkey
+  (`session.verifyWithPasskey`). "Entrar con otra cuenta" cierra la sesión.
+- **QR de acceso más fácil de leer** (`app/gimnasios/scan-qr.tsx`). El backend ahora entrega un código de
+  48 caracteres (QR versión 3, 29 × 29 módulos) en lugar del JWT de ~286 (versión 11). La app lo dibuja con
+  margen blanco de 4 módulos, cada módulo de pixeles físicos enteros, negro sobre blanco y corrección M; mantiene
+  la pantalla encendida mientras está vigente (Wake Lock) y, al tocarlo, lo muestra a pantalla completa sobre
+  blanco (modo escaneo). Formato en el doc 20 §5.
+- En el menú de la cuenta (botón de usuario), si el teléfono tiene la huella activada: "No pedir huella al abrir
+  la app" / "Pedir huella al abrir la app". Es por teléfono y viene prendido al activar la huella.
+- En `app.` la raíz y `/sign-in` llevan directo a `/gimnasios` si ya hay sesión (sin pasar por el login).
+  El manifest genérico abre en `/gimnasios`.
 
 ## 3. Portal del personal
 

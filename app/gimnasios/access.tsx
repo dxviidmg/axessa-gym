@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppSession } from "../session-context";
 import Link from "next/link";
 import { AlertTriangle, CalendarDays, Camera, CheckCircle2, CreditCard, IdCard, Lock, QrCode, RefreshCw, UserCheck } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { ScanQr, useWakeLock } from "./scan-qr";
 
 import { FEATURES } from "@/lib/features";
 import { canShowGuestQr } from "@/lib/guest-access";
@@ -87,6 +87,8 @@ function MembershipAccess({ m, reload }: { m: Membership; reload: () => Promise<
   const [pending, setPending] = useState(false);
   const [qrError, setQrError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // Modo escaneo: el código a pantalla completa sobre blanco (más luz para el lector, sin el fondo oscuro).
+  const [scanMode, setScanMode] = useState(false);
 
   const subjects: Subject[] = [
     ...(m.access.allowed ? [{ id: "host", kind: "host" as const, name: "Tú" }] : []),
@@ -96,6 +98,9 @@ function MembershipAccess({ m, reload }: { m: Membership; reload: () => Promise<
   const mine = qr && current && qr.subjectId === current.id ? qr : null;
   const secondsLeft = mine ? Math.max(0, Math.ceil((mine.expiresAt - now) / 1000)) : 0;
   const expired = Boolean(mine) && secondsLeft === 0;
+  const showingCode = open && Boolean(mine) && !pending && !expired;
+  // La pantalla no se apaga mientras hay un código vigente a la vista.
+  useWakeLock(showingCode);
 
   // Cuenta regresiva mientras el código está vigente.
   useEffect(() => {
@@ -147,6 +152,7 @@ function MembershipAccess({ m, reload }: { m: Membership; reload: () => Promise<
 
   const hide = () => {
     setOpen(false);
+    setScanMode(false);
     setQr(null);
   };
 
@@ -193,13 +199,14 @@ function MembershipAccess({ m, reload }: { m: Membership; reload: () => Promise<
         <div className="gp-ticket-qr">
           {own && !pending ? (
             <>
-              <QRCodeSVG
-                key={own.token}
-                value={own.token}
-                marginSize={2}
-                className={`gp-qr-fade h-full w-full ${expired ? "gp-qr-expired" : ""}`}
-                aria-label={s.kind === "host" ? "Mi código QR de acceso" : `Código QR de ${s.name}`}
-              />
+              <button type="button" className="block h-full w-full" disabled={expired} onClick={() => setScanMode(true)} aria-label="Ampliar el código sobre fondo blanco">
+                <ScanQr
+                  key={own.token}
+                  value={own.token}
+                  className={`gp-qr-fade ${expired ? "gp-qr-expired" : ""}`}
+                  label={s.kind === "host" ? "Mi código QR de acceso" : `Código QR de ${s.name}`}
+                />
+              </button>
               {expired && (
                 <div className="gp-ticket-overlay">
                   <p className="font-bold">El código venció</p>
@@ -283,6 +290,21 @@ function MembershipAccess({ m, reload }: { m: Membership; reload: () => Promise<
         </>
       )}
       {qrError && <p className="error" role="alert">{qrError}</p>}
+      {scanMode && showingCode && mine && (
+        <button
+          type="button"
+          className="fixed inset-0 z-[90] flex flex-col items-center justify-center gap-4 bg-white px-6 text-black"
+          onClick={() => setScanMode(false)}
+          aria-label="Cerrar el modo escaneo"
+        >
+          <span className="block aspect-square w-[min(80vw,22rem)]">
+            <ScanQr value={mine.token} label={current.kind === "host" ? "Mi código QR de acceso" : `Código QR de ${current.name}`} />
+          </span>
+          <span className="font-display text-2xl">{current.kind === "host" ? "Tú" : current.name}</span>
+          <span className="tabular-nums text-neutral-700">Vence en {format(secondsLeft)}</span>
+          <span className="text-sm text-neutral-500">Acércalo al lector · Toca para cerrar</span>
+        </button>
+      )}
     </div>
   );
 
